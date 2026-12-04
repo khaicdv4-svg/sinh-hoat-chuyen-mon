@@ -20,7 +20,7 @@ export async function loadTienDo(supabase: SupabaseClient, meetings: MeetingLite
   if (!ids.length) return tinhTienDo([], [], new Set());
   const sections = await allRows<SectionLite>((a, b) =>
     supabase.from("shcm_sections").select("id, meeting_id, key").in("meeting_id", ids).order("id").range(a, b));
-  const want = sections.filter((s) => /^(ncbh_|cd_)|^(chuong_trinh|nhiem_vu|danh_gia_nv|danh_gia_cm|kt_danh_gia|chia_se|chuyen_tiep|sinh_hoat_cum|hoc_lieu_so|tai_lieu|cong_nghe_ai)$/.test(s.key));
+  const want = sections.filter((s) => /^(ncbh_|cd_)|^(chuong_trinh|nhiem_vu|danh_gia_nv|danh_gia_cm|van_ban|kt_danh_gia|chia_se|chuyen_tiep|sinh_hoat_cum|phan_cong_tiep|van_dung|hoc_lieu_so|tai_lieu|cong_nghe_ai)$/.test(s.key));
   const filled = new Set<string>();
   // Hỏi theo từng nhóm đề mục để câu lệnh không quá dài
   for (let i = 0; i < want.length; i += 150) {

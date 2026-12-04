@@ -12,7 +12,7 @@ export const NHOM_NOI_DUNG: NhomNoiDung[] = [
     id: 1, ngan: "Chương trình, kế hoạch",
     ten: "Thực hiện chương trình, kế hoạch giáo dục, dạy học tích hợp",
     goiY: "Bàn việc thực hiện chương trình, điều chỉnh kế hoạch dạy học của tổ.",
-    keys: ["chuong_trinh", "nhiem_vu", "danh_gia_nv", "danh_gia_cm"],
+    keys: ["chuong_trinh", "nhiem_vu", "danh_gia_nv", "danh_gia_cm", "van_ban"],
   },
   {
     id: 2, ngan: "Phương pháp, đánh giá",
@@ -24,7 +24,7 @@ export const NHOM_NOI_DUNG: NhomNoiDung[] = [
     id: 3, ngan: "Nghiên cứu bài học, chuyên đề",
     ten: "Nghiên cứu bài học, chuyên đề, trao đổi kinh nghiệm",
     goiY: "Dạy minh họa, phân tích từ minh chứng hoạt động học của học sinh, không xếp loại giờ dạy.",
-    keys: ["ncbh_", "cd_", "chia_se", "chuyen_tiep", "sinh_hoat_cum"],
+    keys: ["ncbh_", "cd_", "chia_se", "chuyen_tiep", "sinh_hoat_cum", "phan_cong_tiep"],
   },
   {
     id: 4, ngan: "Học liệu số",
@@ -43,11 +43,16 @@ export const NHOM_NOI_DUNG: NhomNoiDung[] = [
 /** Chỉ tiêu tối thiểu trong một năm học theo hướng dẫn. */
 export const CHI_TIEU = { ncbh: 2, cum: 2 } as const;
 
+/**
+ * Bốn bước nghiên cứu bài học. Mẫu của trường chia 2 buổi: buổi Bước 1–2 (ncbh_b1, ncbh_b2)
+ * và buổi Bước 3–4 (ncbh_phan_tich, ncbh_y_kien; phần vận dụng ghi ở mục IV van_dung).
+ * Mẫu cũ 4 bước dùng ncbh_b3, ncbh_b4.
+ */
 export const BUOC_NCBH = [
-  { key: "ncbh_b1", ten: "Bước 1. Xây dựng bài học minh họa" },
-  { key: "ncbh_b2", ten: "Bước 2. Dạy minh họa, dự giờ" },
-  { key: "ncbh_b3", ten: "Bước 3. Phân tích từ minh chứng" },
-  { key: "ncbh_b4", ten: "Bước 4. Vận dụng vào dạy học hằng ngày" },
+  { key: "ncbh_b1", ten: "Bước 1. Xây dựng bài học minh họa", keys: ["ncbh_b1"] },
+  { key: "ncbh_b2", ten: "Bước 2. Dạy minh họa, dự giờ", keys: ["ncbh_b2"] },
+  { key: "ncbh_b3", ten: "Bước 3. Phân tích từ minh chứng", keys: ["ncbh_b3", "ncbh_phan_tich", "ncbh_y_kien"] },
+  { key: "ncbh_b4", ten: "Bước 4. Vận dụng vào dạy học hằng ngày", keys: ["ncbh_b4"] },
 ] as const;
 
 const matches = (key: string, pattern: string) => (pattern.endsWith("_") ? key.startsWith(pattern) : key === pattern);
@@ -71,12 +76,21 @@ export function tinhTienDo(meetings: MeetingLite[], sections: SectionLite[], fil
     const ids = new Set(filled.filter((s) => test(s.key)).map((s) => s.meeting_id));
     return meetings.filter((m) => ids.has(m.id));
   };
-  const ncbh = BUOC_NCBH.map((buoc) => ({ buoc, buoi: meetingsWith((k) => k === buoc.key) }));
+  const b3 = meetingsWith((k) => (BUOC_NCBH[2].keys as readonly string[]).includes(k));
+  const b3Ids = new Set(b3.map((m) => m.id));
+  const ncbh = BUOC_NCBH.map((buoc, i) => ({
+    buoc,
+    buoi: i === 2 ? b3
+      // Bước 4: mục riêng của mẫu cũ, hoặc mục IV "Vận dụng" của chính buổi phân tích bài học
+      : i === 3 ? meetingsWith((k) => k === "ncbh_b4").concat(
+          meetingsWith((k) => k === "van_dung").filter((m) => b3Ids.has(m.id))).filter((m, j, a) => a.findIndex((x) => x.id === m.id) === j)
+      : meetingsWith((k) => (buoc.keys as readonly string[]).includes(k)),
+  }));
   return {
     nhom: NHOM_NOI_DUNG.map((nhom) => ({ nhom, buoi: meetingsWith((k) => nhom.keys.some((p) => matches(k, p))) })),
     ncbh,
-    // Mỗi chu trình nghiên cứu bài học khép lại ở Bước 4
-    ncbhXong: ncbh[3].buoi.length,
+    // Một bài nghiên cứu được tính xong khi đã có buổi phân tích và vận dụng (Bước 3–4)
+    ncbhXong: new Set([...ncbh[2].buoi, ...ncbh[3].buoi].map((m) => m.id)).size,
     cum: meetingsWith((k) => k === "sinh_hoat_cum"),
     tongBuoi: meetings.filter((m) => m.kind === "sinh_hoat").length,
   };

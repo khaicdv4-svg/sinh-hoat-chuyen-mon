@@ -25,3 +25,16 @@ test("một buổi chỉ đếm một lần dù nhiều đề mục cùng nhóm"
   const td = tinhTienDo([m("1")], [{ id: "a", meeting_id: "1", key: "cd_noi_dung" }, { id: "b", meeting_id: "1", key: "chia_se" }], new Set(["a", "b"]));
   assert.equal(td.nhom[2].buoi.length, 1);
 });
+
+test("mẫu của trường: buổi Bước 3–4 dùng ncbh_phan_tich và mục IV vận dụng", () => {
+  const sections = [
+    { id: "a", meeting_id: "1", key: "ncbh_b1" }, { id: "b", meeting_id: "1", key: "ncbh_b2" },
+    { id: "c", meeting_id: "2", key: "ncbh_phan_tich" }, { id: "d", meeting_id: "2", key: "van_dung" },
+    { id: "e", meeting_id: "3", key: "van_dung" }, // buổi thường có mục vận dụng: không tính là Bước 4
+  ];
+  const td = tinhTienDo([m("1"), m("2"), m("3")], sections, new Set(["a", "b", "c", "d", "e"]));
+  assert.equal(td.ncbh[1].buoi.length, 1);
+  assert.equal(td.ncbh[2].buoi.length, 1);
+  assert.deepEqual(td.ncbh[3].buoi.map((x) => x.id), ["2"]);
+  assert.equal(td.ncbhXong, 1);
+});
