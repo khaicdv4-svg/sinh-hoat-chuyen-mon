@@ -7,6 +7,7 @@ import ExportBar from "@/components/ExportBar";
 import AiAssistant from "@/components/AiAssistant";
 import OpinionPanel from "@/components/OpinionPanel";
 import { isOpinionPart, isVotePart, PART_OPINION_LABEL } from "@/lib/markers";
+import { exportOptions } from "@/lib/export-parts";
 
 export type MeetingViewProps = {
   id: string; meeting: Meeting; sections: Section[]; entries: Entry[]; files: FileRow[]; urls: Record<string, string>;
@@ -34,6 +35,15 @@ export default function MeetingView({
 
   // Mục lớn I–IV còn thành viên có mặt chưa gửi ý kiến (nhắc tổ trưởng trước khi xuất)
   const absentIds = new Set(attendance.filter((x) => !x.present).map((x) => x.member_id));
+  // Lựa chọn khi xuất tùy chọn: mục nào đã có nội dung thì đánh dấu sẵn
+  const exportOpts = exportOptions(
+    sections,
+    (sec) => {
+      const id0 = (sec as Section).id;
+      return entries.some((e) => e.section_id === id0 && ["accepted", "merged"].includes(e.status)) || files.some((f) => f.section_id === id0);
+    },
+    (part) => partLabel(part, meeting.week_from, meeting.week_to),
+  );
   const missingByPart = groups.filter((g) => isOpinionPart(g.part)).map((g) => {
     const ids = new Set(g.items.map(({ s }) => s.id));
     const spoke = new Set(entries.filter((e) => ids.has(e.section_id) && e.kind === "y_kien" && ["accepted", "pending", "merged"].includes(e.status)).map((e) => e.speaker_id));
@@ -107,7 +117,7 @@ export default function MeetingView({
         ))}
         {!sections.length && <p className="text-sm text-gray-500">Biên bản chưa có đề mục nào.</p>}
       </div>
-      {leader && <ExportBar meetingId={id} locked={locked} finalizedAt={meeting.finalized_at ?? null} missingOpinions={missingByPart} models={models} defaultModelId={defaultModelId} />}
+      {leader && <ExportBar options={exportOpts} meetingId={id} locked={locked} finalizedAt={meeting.finalized_at ?? null} missingOpinions={missingByPart} models={models} defaultModelId={defaultModelId} />}
     </div>
   );
 }

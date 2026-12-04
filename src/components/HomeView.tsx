@@ -10,12 +10,14 @@ export type ListFilter = "tat-ca" | "mo" | "khoa";
 export type HomeViewProps = {
   meetings: Meeting[]; notes: { id: string; title: string }[]; leader: boolean; today: string; error?: string;
   waiting?: { opinions: number; proposals: number }; tienDo?: TienDo; filter?: ListFilter; greet?: string;
+  /** Số bài nghiên cứu theo môn; null khi chưa có bảng bài nghiên cứu */
+  mon?: { mon: string; xong: number; tong: number }[] | null;
 };
 
 const weeks = (m: Meeting) => (m.week_from != null ? `Tuần ${m.week_from}${m.week_to && m.week_to !== m.week_from ? ` + ${m.week_to}` : ""}` : "");
 
 /** Trang Tổng quan. Tách khỏi trang để dùng chung và kiểm thử được. */
-export default function HomeView({ meetings, notes, leader, today, error, waiting, tienDo, filter = "tat-ca", greet }: HomeViewProps) {
+export default function HomeView({ meetings, notes, leader, today, error, waiting, tienDo, filter = "tat-ca", greet, mon }: HomeViewProps) {
   const next = meetings.find((m) => m.status === "open" && m.meeting_date && m.meeting_date >= today);
   const overdue = meetings.filter((m) => m.status === "open" && m.meeting_date && m.meeting_date < today);
   const shown = meetings.filter((m) => (filter === "mo" ? m.status === "open" : filter === "khoa" ? m.status === "locked" : true));
@@ -143,7 +145,9 @@ export default function HomeView({ meetings, notes, leader, today, error, waitin
                 <Icon name="chevron" size={18} className="text-gray-400" />
               </div>
               <div className="mt-3 grid gap-3 text-sm">
-                <Meter label="Nghiên cứu bài học hoàn thành" value={tienDo.ncbhXong} target={CHI_TIEU.ncbh} />
+                {mon
+                  ? <Meter label={`Môn đủ ${CHI_TIEU.ncbh} bài nghiên cứu`} value={mon.filter((x) => x.xong >= CHI_TIEU.ncbh).length} target={mon.length} />
+                  : <Meter label="Nghiên cứu bài học hoàn thành" value={tienDo.ncbhXong} target={CHI_TIEU.ncbh} />}
                 <Meter label="Sinh hoạt cụm chuyên môn" value={tienDo.cum.length} target={CHI_TIEU.cum} />
                 <Meter label="Nhóm nội dung đã sinh hoạt" value={nhomCo} target={5} />
               </div>

@@ -47,3 +47,12 @@ export const FORMAT_LABELS: Record<string, string> = {
   truc_tuyen: "Sinh hoạt trực tuyến",
 };
 export const PLATFORMS = ["Google Meet", "Zoom", "Microsoft Teams", "Khác"];
+
+/** Mẫu cũ trùng với mẫu của trường: vẫn giữ trong cơ sở dữ liệu nhưng không hiện để chọn. */
+export const HIDDEN_TEMPLATE_KEYS = ["ncbh", "base_dau"];
+
+/** Chọn mẫu nghiên cứu bài học thì tự ghi giai đoạn ở đầu biên bản. */
+export const NCBH_STAGE_BY_TEMPLATE: Record<string, string> = {
+  ncbh_12: "BƯỚC 1 - XÂY DỰNG BÀI HỌC; BƯỚC 2 - DẠY MINH HỌA, DỰ GIỜ",
+  ncbh_34: "BƯỚC 3 - PHÂN TÍCH BÀI HỌC; BƯỚC 4 - VẬN DỤNG KẾT QUẢ VÀO DẠY HỌC HẰNG NGÀY",
+};

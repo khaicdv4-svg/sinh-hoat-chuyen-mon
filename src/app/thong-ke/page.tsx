@@ -2,8 +2,8 @@ import Link from "next/link";
 import { requireMember } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { fmtDate, todayVN } from "@/lib/format";
-import { loadTienDo } from "@/lib/tien-do-data";
-import { CHI_TIEU, type MeetingLite } from "@/lib/cong-van";
+import { loadNamHoc } from "@/lib/tien-do-data";
+import { CHI_TIEU, demTheoMon, type MeetingLite } from "@/lib/cong-van";
 import Icon from "@/components/Icon";
 import type { Meeting } from "@/lib/types";
 
@@ -13,8 +13,9 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   await requireMember();
   const supabase = await createClient();
-  const { data } = await supabase.from("shcm_meetings").select("*").eq("kind", "sinh_hoat").order("week_from");
-  const all = (data ?? []) as Meeting[];
+  const { data } = await supabase.from("shcm_meetings").select("*").order("week_from");
+  const every = (data ?? []) as Meeting[];
+  const all = every.filter((m) => m.kind === "sinh_hoat");
   const today = todayVN();
   const locked = all.filter((m) => m.status === "locked");
   const open = all.filter((m) => m.status === "open");
@@ -23,7 +24,8 @@ export default async function Page() {
   const noDate = all.filter((m) => !m.meeting_date);
   const online = all.filter((m) => m.format === "truc_tuyen").length;
   const direct = all.filter((m) => m.format === "truc_tiep").length;
-  const td = await loadTienDo(supabase, all);
+  const { tienDo: td, lessons } = await loadNamHoc(supabase, every);
+  const mon = lessons ? demTheoMon(lessons) : null;
 
   const stat = (n: number, label: string, tone = "") => (
     <div className="card p-3 sm:p-4"><div className={`text-2xl font-extrabold sm:text-3xl ${tone || "text-[var(--brand)]"}`}>{n}</div><div className="mt-0.5 text-sm text-gray-600">{label}</div></div>
@@ -79,8 +81,25 @@ export default async function Page() {
                 <p className="font-semibold">Nghiên cứu bài học</p>
                 <p className="text-sm text-gray-600">Mỗi môn ít nhất {CHI_TIEU.ncbh} bài học nghiên cứu một năm. Không xếp loại giờ dạy.</p>
               </div>
-              <Target value={td.ncbhXong} target={CHI_TIEU.ncbh} />
+              <Target value={mon ? mon.filter((x) => x.xong >= CHI_TIEU.ncbh).length : td.ncbhXong} target={mon ? mon.length : CHI_TIEU.ncbh} />
             </div>
+            {mon && (
+              <div className="mt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold">Theo từng môn (bài đã xong / chỉ tiêu)</p>
+                  <Link href="/bai-nghien-cuu" className="text-sm font-semibold text-[var(--brand)] underline">Xem bài nghiên cứu</Link>
+                </div>
+                <ul className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {mon.map((x) => (
+                    <li key={x.mon} className="well flex items-center justify-between gap-2 px-3 py-1.5 text-sm">
+                      <span>{x.mon}</span>
+                      <b className={x.xong >= CHI_TIEU.ncbh ? "text-[var(--ok)]" : x.tong ? "" : "text-[var(--mark)]"}>{x.xong}/{CHI_TIEU.ncbh}</b>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 text-sm font-semibold">Các buổi đã làm từng bước (cả tổ)</p>
+              </div>
+            )}
             <ol className="mt-3 grid gap-2">
               {td.ncbh.map(({ buoc, buoi }) => (
                 <li key={buoc.key} className="well px-3 py-2 text-sm">

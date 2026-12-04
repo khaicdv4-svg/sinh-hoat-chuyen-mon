@@ -3,7 +3,7 @@
 Bản đặc tả này là luật của dự án. Người hay AI nào sửa app cũng đọc hết trước khi làm, và làm đúng theo đây.
 Muốn đổi một điều trong SPEC thì sửa SPEC trước, ghi rõ lý do, được thầy Khái đồng ý rồi mới sửa mã.
 
-Cập nhật lần cuối: 04/12/2026.
+Cập nhật lần cuối: 04/12/2026 (lần 2: bài nghiên cứu, xuất tùy chọn).
 
 ---
 
@@ -48,6 +48,7 @@ Quyền được chặn ở **cơ sở dữ liệu** (Row Level Security của S
 | `/lich-sinh-hoat` | Lịch cả năm, hình thức họp (trực tiếp, trực tuyến), gửi thông báo | Thành viên đã duyệt; sửa: tổ trưởng |
 | `/thong-bao` | Thông báo trong app | Thành viên đã duyệt |
 | `/thong-ke` Tiến độ – Báo cáo | Tình hình biên bản; đối chiếu với văn bản chỉ đạo (mục 6) | Thành viên đã duyệt |
+| `/bai-nghien-cuu` Bài nghiên cứu | Mỗi bài học hoặc chuyên đề làm theo hướng nghiên cứu bài học: môn, người dạy minh họa, các buổi đã làm, tiến độ 4 bước, đếm theo môn | Xem: thành viên đã duyệt; sửa: tổ trưởng |
 | `/ke-hoach`, `/van-ban-moi`, `/nguon-tu-lieu`, `/mau-bieu` | Tư liệu cho tổ và cho AI | Tổ trưởng |
 | `/thanh-vien` | Danh sách thành viên tổ, duyệt tài khoản | Quản trị |
 | `/cai-dat-ai` | Khóa AI, danh sách model, kỹ năng viết | Tổ trưởng |
@@ -64,6 +65,7 @@ Quyền được chặn ở **cơ sở dữ liệu** (Row Level Security của S
 7. Danh sách thành viên tổ quyết định phần thành phần, sĩ số, điểm danh trong biên bản. Chỉ thành viên `active = true` mới được tính. Người tự khai hồ sơ khi chưa được duyệt thì `active = false`.
 8. Thành viên chuyển công tác thì bỏ dấu "Còn trong tổ", không xóa, để biên bản cũ vẫn giữ tên.
 9. Bản Word giữ đúng bố cục mẫu của trường: A. Thành phần, B. Nội dung (I–IV), V. Biểu quyết và kết luận, chữ ký chủ trì và thư ký.
+   Xuất có hai cách: **đầy đủ**, hoặc **tùy chọn** (tích các mục lớn I–IV cần xuất, mặc định tích sẵn mục đã có nội dung). Xuất tùy chọn thì phần đầu và mục Biểu quyết, kết luận luôn có, các mục lớn được đánh số lại cho liền mạch. Áp dụng cho Word, PDF, HTML, trọn gói và bản xem trước.
 10. Viết tiếng Việt tự nhiên như người thật trong mọi chữ của app và lời nhắc AI. Không văn máy, không sáo rỗng.
 
 ## 6. Bám văn bản chỉ đạo năm học 2026-2027
@@ -82,7 +84,16 @@ App phản ánh văn bản ở ba chỗ: khung biên bản (các mục), lời n
 | 4. Học liệu số, ngân hàng câu hỏi, buổi thứ hai | `hoc_lieu_so`, `tai_lieu` |
 | 5. Ứng dụng công nghệ số và AI có trách nhiệm | `cong_nghe_ai` |
 
-**Chỉ tiêu tối thiểu một năm:** mỗi môn 2 bài học nghiên cứu (chu trình 4 bước, tính xong khi Bước 4 có nội dung); sinh hoạt cụm ít nhất 2 lần.
+**Ba khái niệm, hiểu cho đúng (theo hướng dẫn năm học 2026-2027):**
+- *Sinh hoạt chuyên môn* là buổi sinh hoạt tổ định kì, chứa cả 5 nhóm nội dung. Mỗi buổi là một biên bản.
+- *Sinh hoạt chuyên môn theo hướng nghiên cứu bài học* là **cách làm**, không phải loại họp riêng: đi đủ 4 bước (xây dựng bài, dạy minh họa, phân tích từ minh chứng hoạt động học của học sinh, vận dụng), thường trải trên 2 buổi.
+- *Sinh hoạt chuyên đề* là **nội dung** thuộc nhóm 3. Chuyên đề làm đủ 4 bước thì được tính là một bài nghiên cứu; chỉ trình bày, trao đổi thì là một mục sinh hoạt bình thường.
+
+Trong app: biên bản là buổi họp; **Bài nghiên cứu** (`shcm_lessons`) là một bài học hoặc chuyên đề, gắn môn và các buổi đã làm (`shcm_lesson_meetings`). Bước của bài lấy từ đề mục đã có nội dung trong các buổi gắn với bài: Bước 1 `ncbh_b1`; Bước 2 `ncbh_b2`; Bước 3 `ncbh_b3`, `ncbh_phan_tich`, `ncbh_y_kien`; Bước 4 `ncbh_b4` hoặc mục IV `van_dung` của chính buổi phân tích. Bài **xong** khi có Bước 3 hoặc Bước 4.
+
+**Chỉ tiêu tối thiểu một năm:** mỗi môn 2 bài nghiên cứu (đếm theo môn ở trang Bài nghiên cứu); sinh hoạt cụm ít nhất 2 lần.
+
+**Mẫu đề mục:** dùng khung của trường (`khung_sh`), `ncbh_12`, `ncbh_34`, `chuyen_de`, `tai_lieu`, `thong_nhat_de`, `ket_luan`. Hai mẫu cũ trùng (`ncbh` 4 bước, `base_dau`) bị ẩn khi chọn (`HIDDEN_TEMPLATE_KEYS`), dữ liệu cũ vẫn giữ. Gắn mẫu `ncbh_12`, `ncbh_34` thì app tự ghi giai đoạn ở đầu biên bản nếu còn trống. Mục "Công tác chủ nhiệm" giữ vì có trong mẫu biên bản của trường.
 
 **Tinh thần phải giữ khi thêm chức năng:**
 - Lấy sự tiến bộ của học sinh làm thước đo; phân tích dựa trên minh chứng, không nhận xét cảm tính.
@@ -101,7 +112,7 @@ Khi có văn bản chỉ đạo mới: cập nhật mục này, `src/lib/cong-va
 - Xanh lá (`--ok`): đã xong, đã khóa.
 - **Tím chỉ dành cho AI** (khung đề xuất, nút AI). Không dùng tím cho việc khác.
 
-**Máy tính (từ 1024px):** thanh menu bên trái chia nhóm Sinh hoạt tổ, Theo văn bản chỉ đạo, Tư liệu, Quản lí. Trang chủ hai cột.
+**Máy tính (từ 1024px):** thanh menu bên trái chia nhóm Sinh hoạt tổ, Theo văn bản chỉ đạo (Tiến độ, Bài nghiên cứu), Tư liệu, Quản lí. Trang chủ hai cột.
 **Điện thoại, máy tính bảng:** thanh trên gọn (tên app, chuông), thanh dưới tối đa 5 ô (Tổng quan, Lịch, Tạo mới cho tổ trưởng, Tiến độ, Thêm). Mục ít dùng nằm trong ngăn "Thêm".
 
 **Bắt buộc khi sửa giao diện:**
@@ -130,6 +141,7 @@ Khi có văn bản chỉ đạo mới: cập nhật mục này, `src/lib/cong-va
 |---|---|---|
 | 001–008 | Khởi tạo, mẫu trường, ý kiến, nội dung công văn, hồ sơ, nguồn tư liệu, lịch – thông báo – biểu mẫu, biên bản 5 mục | Đã chạy |
 | 009 | Sửa lỗi rà soát 12/2026: người chưa duyệt không vào danh sách tổ; duyệt/từ chối bật tắt tên trong tổ; chặn chuyển ý kiến sang mục không có quyền | **Chờ chạy** |
+| 010 | Bảng bài nghiên cứu `shcm_lessons`, `shcm_lesson_meetings` (chỉ thêm bảng mới) | **Chờ chạy** |
 
 ## 9. Quy trình sửa app
 

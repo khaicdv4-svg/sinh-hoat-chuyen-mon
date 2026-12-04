@@ -2,6 +2,7 @@ import { requireLeader } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import NewMeeting from "@/components/NewMeeting";
 import type { Template } from "@/lib/types";
+import { HIDDEN_TEMPLATE_KEYS } from "@/lib/constants";
 
 export default async function Page() {
   const me = await requireLeader();
@@ -16,7 +17,7 @@ export default async function Page() {
       <p className="mb-4 mt-1 text-sm text-gray-600">Ví dụ biên bản thống nhất đề kiểm tra, biên bản chuyên đề riêng. Chọn mẫu có sẵn, hoặc mô tả để AI dựng đề mục, hoặc sao từ biên bản đã có.</p>
       <NewMeeting
         me={me.id}
-        templates={(tpls ?? []) as Template[]}
+        templates={((tpls ?? []) as Template[]).filter((t) => !HIDDEN_TEMPLATE_KEYS.includes(t.key ?? ""))}
         meetings={(ms ?? []) as { id: string; title: string }[]}
       />
     </div>

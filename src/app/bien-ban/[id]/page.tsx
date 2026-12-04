@@ -1,3 +1,4 @@
+import { HIDDEN_TEMPLATE_KEYS } from "@/lib/constants";
 import { notFound } from "next/navigation";
 import { requireMember } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -53,7 +54,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
   const leader = me.role === "to_truong";
   const myMember = members.find((m) => m.user_id === me.id) ?? null;
   const secretary = !!myMember && meeting.secretary_member_id === myMember.id && (me.role === "giao_vien" || leader);
-  const templates = ((tplRes.data ?? []) as Template[]).filter((t) => t.key !== "khung_sh");
+  const templates = ((tplRes.data ?? []) as Template[]).filter((t) => t.key !== "khung_sh" && !HIDDEN_TEMPLATE_KEYS.includes(t.key ?? ""));
   const proposals = entries.filter((e) => e.status === "proposed").length;
   const pendingOpinions = entries.filter((e) => e.status === "pending").length;
   const aiSettings = leader && !locked ? await loadAiSettings() : null;

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types tests/cong-van.test.ts"
+    "test": "node --test --experimental-strip-types tests/cong-van.test.ts tests/export-parts.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",

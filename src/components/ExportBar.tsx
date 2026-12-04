@@ -3,9 +3,10 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { deleteMeeting, lockMeeting, unlockMeeting } from "@/app/actions";
 import { fmtDateTime } from "@/lib/format";
+import type { ExportOption } from "@/lib/export-parts";
 
-export default function ExportBar({ meetingId, locked, finalizedAt, models, defaultModelId, missingOpinions = [] }: {
-  meetingId: string; locked: boolean; finalizedAt: string | null; missingOpinions?: { part: string; n: number }[]; models: { id: string; label: string }[] | null; defaultModelId: string;
+export default function ExportBar({ meetingId, locked, finalizedAt, models, defaultModelId, missingOpinions = [], options = [] }: {
+  options?: ExportOption[]; meetingId: string; locked: boolean; finalizedAt: string | null; missingOpinions?: { part: string; n: number }[]; models: { id: string; label: string }[] | null; defaultModelId: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -13,6 +14,15 @@ export default function ExportBar({ meetingId, locked, finalizedAt, models, defa
   const [view, setView] = useState<number | null>(null); // dấu thời gian để tải lại bản xem trước
   const [busy, setBusy] = useState<"" | "final" | "undo">("");
   const [result, setResult] = useState<{ sections: number; blanks: string[] } | null>(null);
+  // Xuất đầy đủ hoặc chỉ các mục lớn được tích. Mặc định tích sẵn các mục đã có nội dung.
+  const [mode, setMode] = useState<"full" | "pick">("full");
+  const [picked, setPicked] = useState<string[]>(() => {
+    const has = options.filter((o) => o.hasContent).map((o) => o.code);
+    return has.length ? has : options.map((o) => o.code);
+  });
+  const partsQ = mode === "pick" ? `&parts=${encodeURIComponent(options.filter((o) => picked.includes(o.code)).map((o) => o.code).join(","))}` : "";
+  const nothing = mode === "pick" && picked.length === 0;
+  const url = (format: string) => `/api/export/${meetingId}?format=${format}${partsQ}`;
 
   async function finalize(undo = false) {
     if (!undo && !confirm("AI sẽ rà soát toàn bộ biên bản: gộp các đề xuất, bỏ ghi chú thiếu thông tin và chỗ chấm trống, viết lại câu chữ cho hoàn chỉnh. Nội dung cũ được giữ để hoàn tác. Tiếp tục?")) return;
@@ -45,7 +55,7 @@ export default function ExportBar({ meetingId, locked, finalizedAt, models, defa
         {view !== null && (
           <>
             <button type="button" className="btn btn-sm" onClick={() => setView(Date.now())}>Tải lại</button>
-            <a className="btn btn-sm" href={`/api/export/${meetingId}?format=preview`} target="_blank">Mở cửa sổ riêng</a>
+            <a className="btn btn-sm" href={url("preview")} target="_blank">Mở cửa sổ riêng</a>
           </>
         )}
       </div>
@@ -78,16 +88,46 @@ export default function ExportBar({ meetingId, locked, finalizedAt, models, defa
             Đây là bản đúng bố cục sẽ xuất ra Word. Chỉ gồm nội dung đã nhận, các khung tím chưa nhận sẽ chưa hiện.
             {!finalizedAt && " Chữ đỏ là chỗ còn thiếu, bấm “Hoàn chỉnh biên bản” để AI xử lý."}
           </p>
-          <iframe key={view} title="Xem trước biên bản" src={`/api/export/${meetingId}?format=preview&t=${view}`}
+          <iframe key={view} title="Xem trước biên bản" src={`${url("preview")}&t=${view}`}
             className="mt-2 h-[78vh] w-full rounded-xl border border-[var(--line)] bg-white" />
         </>
       )}
       <p className="mt-4 text-sm font-semibold text-gray-700">Xuất và in biên bản</p>
+      {options.length > 0 && (
+        <fieldset className="well mt-2 p-3">
+          <legend className="sr-only">Phạm vi xuất</legend>
+          <div className="flex flex-wrap gap-x-5 gap-y-1">
+            <label className="flex min-h-10 items-center gap-2 font-medium">
+              <input type="radio" name="xuat" className="h-5 w-5" checked={mode === "full"} onChange={() => { setMode("full"); setView((v) => (v === null ? v : Date.now())); }} />
+              Xuất đầy đủ
+            </label>
+            <label className="flex min-h-10 items-center gap-2 font-medium">
+              <input type="radio" name="xuat" className="h-5 w-5" checked={mode === "pick"} onChange={() => { setMode("pick"); setView((v) => (v === null ? v : Date.now())); }} />
+              Xuất tùy chọn
+            </label>
+          </div>
+          {mode === "pick" && (
+            <div className="mt-2 grid gap-1">
+              {options.map((o) => (
+                <label key={o.code} className="flex min-h-10 items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={picked.includes(o.code)}
+                    onChange={(e) => { setPicked(e.target.checked ? [...picked, o.code] : picked.filter((x) => x !== o.code)); setView((v) => (v === null ? v : Date.now())); }} />
+                  <span>{o.label}{!o.hasContent && <span className="text-gray-500"> (chưa có nội dung)</span>}</span>
+                </label>
+              ))}
+              <p className="text-xs text-gray-500">Phần thành phần tham dự và mục Biểu quyết, kết luận luôn có. Các mục lớn được đánh số lại cho liền mạch.</p>
+              {nothing && <p className="text-sm text-[var(--mark)]">Thầy tích ít nhất một mục.</p>}
+            </div>
+          )}
+        </fieldset>
+      )}
+      <div className={`mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center ${nothing ? "pointer-events-none opacity-50" : ""}`}>
+        <a className="btn btn-sm" href={url("docx")}>Xuất Word</a>
+        <a className="btn btn-sm" href={url("html")}>Tải HTML</a>
+        <a className="btn btn-sm" href={url("pdf")} target="_blank">Xuất PDF / In</a>
+        <a className="btn btn-sm" href={url("zip")}>Tải trọn gói (có minh chứng)</a>
+      </div>
       <div className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-        <a className="btn btn-sm" href={`/api/export/${meetingId}?format=docx`}>Xuất Word</a>
-        <a className="btn btn-sm" href={`/api/export/${meetingId}?format=html`}>Tải HTML</a>
-        <a className="btn btn-sm" href={`/api/export/${meetingId}?format=pdf`} target="_blank">Xuất PDF / In</a>
-        <a className="btn btn-sm" href={`/api/export/${meetingId}?format=zip`}>Tải trọn gói (có minh chứng)</a>
         {!locked ? (
           <button className="btn btn-sm" disabled={pending}
             onClick={() => confirm("Khóa biên bản? Sau khi khóa không ai sửa được nội dung.") && start(async () => { const r = await lockMeeting(meetingId); if (r && !r.ok) setMsg(r.error ?? "Có lỗi."); else router.refresh(); })}>

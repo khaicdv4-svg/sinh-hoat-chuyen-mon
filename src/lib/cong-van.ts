@@ -95,3 +95,38 @@ export function tinhTienDo(meetings: MeetingLite[], sections: SectionLite[], fil
     tongBuoi: meetings.filter((m) => m.kind === "sinh_hoat").length,
   };
 }
+
+/* ---------------- Bài nghiên cứu (bảng shcm_lessons, migration 010) ---------------- */
+
+/** Các môn tổ 4 dạy, theo chương trình lớp 4. Môn khác vẫn nhập tay được. */
+export const MON_HOC = [
+  "Tiếng Việt", "Toán", "Đạo đức", "Khoa học", "Lịch sử và Địa lí", "Công nghệ", "Hoạt động trải nghiệm",
+] as const;
+
+export type LessonRow = {
+  id: string; school_year: string; subject: string; kind: "bai_hoc" | "chuyen_de"; title: string;
+  problem: string | null; teacher_member_id: string | null; class_name: string | null; note: string | null; created_at: string;
+};
+
+export type LessonView = LessonRow & {
+  buoi: MeetingLite[];
+  buoc: { ten: string; buoi: MeetingLite[] }[];
+  /** Xong khi đã có buổi phân tích, vận dụng (Bước 3–4) */
+  xong: boolean;
+};
+
+/** Tiến độ từng bài: dùng đúng luật đếm bước như trang Tiến độ, nhưng chỉ trên các buổi gắn với bài. */
+export function tinhBai(lesson: LessonRow, linked: MeetingLite[], sections: SectionLite[], filled: Set<string>): LessonView {
+  const td = tinhTienDo(linked, sections, filled);
+  const buoc = td.ncbh.map((x) => ({ ten: x.buoc.ten, buoi: x.buoi }));
+  return { ...lesson, buoi: linked, buoc, xong: buoc[2].buoi.length > 0 || buoc[3].buoi.length > 0 };
+}
+
+/** Đếm theo môn: mọi môn trong MON_HOC (kể cả chưa có bài) và các môn khác đã có bài. */
+export function demTheoMon(lessons: LessonView[]) {
+  const names = [...MON_HOC, ...lessons.map((l) => l.subject).filter((s) => !(MON_HOC as readonly string[]).includes(s))];
+  return Array.from(new Set(names)).map((mon) => {
+    const ls = lessons.filter((l) => l.subject === mon);
+    return { mon, xong: ls.filter((l) => l.xong).length, tong: ls.length };
+  });
+}

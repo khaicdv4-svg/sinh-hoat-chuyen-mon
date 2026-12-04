@@ -32,7 +32,12 @@ App sinh hoạt chuyên môn là dự án dài hạn. Làm theo thứ tự giai 
 ## Giai đoạn 3 — Bám sâu văn bản chỉ đạo
 
 - [x] Đối chiếu 5 nhóm nội dung, nghiên cứu bài học 4 bước, sinh hoạt cụm (chỉ đọc)
-- [ ] **Hồ sơ bài học nghiên cứu**: mỗi bài một trang riêng đi qua 4 bước, gắn môn, người dạy minh họa, minh chứng hoạt động học của học sinh, điều chỉnh sau phân tích. Đếm chỉ tiêu 2 bài mỗi môn theo đúng môn
+- [x] **Bài nghiên cứu**: gắn môn, bài học hay chuyên đề, người dạy minh họa, các buổi đã làm; tiến độ 4 bước; đếm chỉ tiêu 2 bài mỗi môn (migration 010)
+- [x] Xuất biên bản đầy đủ hoặc tùy chọn mục lớn
+- [x] Ẩn mẫu trùng (NCBH 4 bước cũ, Phần đầu mọi buổi); tự ghi giai đoạn NCBH khi gắn mẫu
+- [ ] **Chạy migration 010 trên Supabase**
+- [ ] Trong biên bản: hiện "Thuộc bài nghiên cứu…" và gắn bài ngay tại biên bản
+- [ ] Gom minh chứng hoạt động học của học sinh theo từng bài nghiên cứu
 - [ ] **Kho học liệu và sản phẩm dùng chung** của tổ (học liệu số, câu hỏi, công cụ đánh giá), lọc theo môn, tuần
 - [ ] **Sinh hoạt cụm chuyên môn**: lịch, nội dung chuẩn bị trước, người tham gia, sản phẩm dùng chung, việc vận dụng tại tổ
 - [ ] **Báo cáo học kì, cuối năm**: AI tổng hợp từ các biên bản, xuất Word, không phải gõ lại
@@ -49,3 +54,4 @@ App sinh hoạt chuyên môn là dự án dài hạn. Làm theo thứ tự giai 
 
 - Khi nhiều tổ cùng dùng: mỗi tổ một app riêng hay một app cho cả trường?
 - Cán bộ quản lí, đại diện cụm có được góp ý vào biên bản không, hay chỉ xem?
+- Danh sách môn để đếm bài nghiên cứu: hiện là 7 môn tổ 4 dạy (Tiếng Việt, Toán, Đạo đức, Khoa học, Lịch sử và Địa lí, Công nghệ, Hoạt động trải nghiệm). Có thêm hay bớt môn nào không?

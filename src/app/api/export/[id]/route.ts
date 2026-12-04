@@ -1,7 +1,8 @@
 import JSZip from "jszip";
 import { getProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { loadDoc, toDocx, toHtml } from "@/lib/export";
+import { loadDoc, pickParts, toDocx, toHtml } from "@/lib/export";
+import { parseParts } from "@/lib/export-parts";
 import { BUCKET } from "@/lib/constants";
 import { roman, slugify } from "@/lib/format";
 
@@ -10,14 +11,17 @@ const ZIP_LIMIT = 150 * 1024 * 1024;
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const format = new URL(req.url).searchParams.get("format") || "docx";
+  const sp = new URL(req.url).searchParams;
+  const format = sp.get("format") || "docx";
+  const keep = parseParts(sp.get("parts")); // null: xuất đầy đủ
   const me = await getProfile();
   if (!me || me.status !== "approved") return new Response("Chưa đăng nhập", { status: 401 });
   if (me.role !== "to_truong") return new Response("Chỉ tổ trưởng xuất được biên bản.", { status: 403 });
   const supabase = await createClient();
 
-  const d = await loadDoc(supabase, id, { imageBudget: format === "docx" ? 2.5 * 1024 * 1024 : 3 * 1024 * 1024 });
-  if (!d) return new Response("Không tìm thấy biên bản", { status: 404 });
+  const full = await loadDoc(supabase, id, { imageBudget: format === "docx" ? 2.5 * 1024 * 1024 : 3 * 1024 * 1024 });
+  if (!full) return new Response("Không tìm thấy biên bản", { status: 404 });
+  const d = pickParts(full, keep);
   const base = slugify(d.meeting.title) || "bien_ban";
 
   if (format === "html" || format === "pdf" || format === "preview") {

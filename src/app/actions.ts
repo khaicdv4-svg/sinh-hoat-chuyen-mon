@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile, requireAdmin, requireLeader, requireMember } from "@/lib/auth";
 import type { TemplateSection } from "@/lib/types";
+import { NCBH_STAGE_BY_TEMPLATE } from "@/lib/constants";
 
 type Result = { ok: true; id?: string } | { ok: false; error: string };
 const fail = (e: { message: string } | string): Result => ({ ok: false, error: typeof e === "string" ? e : e.message });
@@ -173,10 +174,13 @@ export async function deleteMeeting(id: string): Promise<Result> {
 export async function applyTemplate(meetingId: string, templateId: string): Promise<Result> {
   const me = await requireLeader();
   const supabase = await createClient();
-  const { data: tpl, error } = await supabase.from("shcm_templates").select("name, sections").eq("id", templateId).single();
+  const { data: tpl, error } = await supabase.from("shcm_templates").select("key, name, sections").eq("id", templateId).single();
   if (error || !tpl) return fail("Không tìm thấy mẫu.");
   const r = await addSections(meetingId, tpl.sections as TemplateSection[]);
   if (!r.ok) return r;
+  // Mẫu nghiên cứu bài học: tự ghi giai đoạn nếu thầy chưa ghi
+  const stage = NCBH_STAGE_BY_TEMPLATE[tpl.key ?? ""];
+  if (stage) await supabase.from("shcm_meetings").update({ ncbh_stage: stage }).eq("id", meetingId).is("ncbh_stage", null);
   await audit(meetingId, me.id, "apply_template", { template: tpl.name });
   revalidatePath("/bien-ban/[id]", "page");
   return { ok: true };

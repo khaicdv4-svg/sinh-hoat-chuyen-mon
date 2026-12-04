@@ -6,6 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { BUCKET, SCHOOL_NAME, SCHOOL_YEAR, TEAM_NAME } from "@/lib/constants";
 import { groupByPart, partLabel, roman } from "@/lib/format";
 import type { Attendance, Meeting, Member } from "@/lib/types";
+import { keepSection, renumberLabel } from "@/lib/export-parts";
 import { isOpinionPart, isVotePart, NO_OPINION_TEXT, PART_OPINION_LABEL, splitMarks, stripMarks } from "@/lib/markers";
 
 export interface ExFile { id: string; name: string; mime: string | null; size: number; uploader: string; path: string; url?: string; image?: Buffer }
@@ -20,6 +21,14 @@ export interface ExDoc {
   sections: ExSection[];
   /** Đã bấm "Hoàn chỉnh biên bản": không ghi chú đỏ, không chừa chỗ chấm trống. */
   final: boolean;
+  /** Xuất tùy chọn: đã bỏ bớt mục lớn, đánh lại số La Mã cho liền mạch. */
+  renumber?: boolean;
+}
+
+/** Giữ lại các mục lớn được chọn. keep = null là xuất đầy đủ. */
+export function pickParts(d: ExDoc, keep: Set<string> | null): ExDoc {
+  if (!keep) return d;
+  return { ...d, sections: d.sections.filter((s) => keepSection(s, keep)), renumber: true };
 }
 
 const DOTS = ".".repeat(118);
@@ -176,6 +185,7 @@ function buildBlocks(d: ExDoc): Block[] {
   const isC = isVotePart;
   p([{ t: "B. NỘI DUNG CUỘC HỌP", b: true }], { keepNext: true });
   let looseNo = 0;
+  let partNo = 0; // dùng khi xuất tùy chọn
 
   const renderSection = (s: ExSection, no: number | null) => {
     if (s.layout === "inline") {
@@ -204,7 +214,8 @@ function buildBlocks(d: ExDoc): Block[] {
 
   for (const g of groups.filter((x) => !isC(x.part))) {
     if (g.part) {
-      p([{ t: partLabel(g.part, m.week_from, m.week_to), b: true }], { keepNext: true });
+      const label = partLabel(g.part, m.week_from, m.week_to);
+      p([{ t: d.renumber ? renumberLabel(label, ++partNo) : label, b: true }], { keepNext: true });
       g.items.forEach(({ s, no }) => renderSection(s, s.layout === "list" ? null : no));
       // Ý kiến của các thành viên gom ở cuối mỗi mục lớn I–IV
       if (isOpinionPart(g.part)) {
@@ -217,13 +228,13 @@ function buildBlocks(d: ExDoc): Block[] {
     } else {
       g.items.forEach(({ s }) => {
         looseNo++;
-        p([{ t: `${roman(looseNo)}. ${s.title.toUpperCase()}`, b: true }], { keepNext: true });
+        p([{ t: `${roman(partNo + looseNo)}. ${s.title.toUpperCase()}`, b: true }], { keepNext: true });
         renderSection({ ...s, layout: s.layout === "inline" ? "block" : s.layout, title: "" } as ExSection, null);
       });
     }
   }
 
-  p([{ t: "V. BIỂU QUYẾT VÀ KẾT LUẬN", b: true }], { keepNext: true });
+  p([{ t: `${d.renumber ? roman(partNo + looseNo + 1) : "V"}. BIỂU QUYẾT VÀ KẾT LUẬN`, b: true }], { keepNext: true });
   for (const g of groups.filter((x) => isC(x.part))) g.items.forEach(({ s }) => renderSection(s, null));
   if (!final || m.vote_agree != null) {
     const agree = m.vote_agree != null ? String(m.vote_agree) : SHORT_DOTS;

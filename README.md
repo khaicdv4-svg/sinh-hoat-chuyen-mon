@@ -32,3 +32,6 @@ Mở Supabase › SQL Editor › New query, dán toàn bộ nội dung `supabase
 - Người chưa được duyệt tự khai hồ sơ: tên vào danh sách tổ ở trạng thái ẩn, duyệt xong mới hiện.
 - Duyệt tài khoản thì tên hiện trong tổ, từ chối thì ẩn.
 - Giáo viên không chuyển được ý kiến sang mục không có quyền ghi.
+
+## Bài nghiên cứu (migration 010, cần chạy)
+Mở Supabase › SQL Editor › New query, dán toàn bộ `supabase/migrations/010_shcm_bai_nghien_cuu.sql`, bấm Run. Chỉ thêm bảng mới, không đụng dữ liệu cũ. Chưa chạy thì trang Bài nghiên cứu báo cần chạy, các trang khác vẫn dùng bình thường.

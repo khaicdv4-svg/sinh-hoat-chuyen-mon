@@ -1,7 +1,8 @@
 import { requireMember, isLeader, getMyMember } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { todayVN } from "@/lib/format";
-import { loadTienDo } from "@/lib/tien-do-data";
+import { loadNamHoc } from "@/lib/tien-do-data";
+import { demTheoMon } from "@/lib/cong-van";
 import type { Meeting } from "@/lib/types";
 import HomeView, { type ListFilter } from "@/components/HomeView";
 
@@ -28,14 +29,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
     ]);
     waiting = { opinions: op.count ?? 0, proposals: pr.count ?? 0 };
   }
-  const tienDo = await loadTienDo(supabase, meetings.filter((m) => m.kind === "sinh_hoat"));
+  const { tienDo, lessons } = await loadNamHoc(supabase, meetings);
   const filter: ListFilter = sp.xem === "mo" || sp.xem === "khoa" ? sp.xem : "tat-ca";
   const greet = member ? `${member.honorific} ${member.full_name.trim().split(/\s+/).pop()}` : me.full_name || "";
 
   return (
     <HomeView
       meetings={meetings} notes={notes ?? []} leader={leader} today={todayVN()} error={sp.error}
-      waiting={waiting} tienDo={tienDo} filter={filter} greet={greet}
+      waiting={waiting} tienDo={tienDo} mon={lessons ? demTheoMon(lessons) : null} filter={filter} greet={greet}
     />
   );
 }

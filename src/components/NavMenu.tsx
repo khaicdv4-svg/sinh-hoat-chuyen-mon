@@ -30,7 +30,7 @@ export default function NavMenu({ user }: { user: NavUser }) {
   useEffect(() => { setSheet(false); }, [path]);
 
   const on = (href: string) => (href === "/" ? path === "/" || path.startsWith("/bien-ban/") && !path.startsWith("/bien-ban/moi") : path.startsWith(href));
-  const inMore = [...TU_LIEU.map((t) => t.href), "/thanh-vien", "/cai-dat-ai", "/ho-so"].some((h) => path.startsWith(h));
+  const inMore = [...TU_LIEU.map((t) => t.href), "/bai-nghien-cuu", "/thanh-vien", "/cai-dat-ai", "/ho-so"].some((h) => path.startsWith(h));
 
   const link = (it: Item, sub = false) => (
     <Link key={it.href} href={it.href} className={`navitem ${sub ? "navitem-sub" : ""} ${on(it.href) ? "navitem-on" : ""}`}>
@@ -85,6 +85,7 @@ export default function NavMenu({ user }: { user: NavUser }) {
             <p className="navlabel">Theo văn bản chỉ đạo</p>
             <div className="navgroup">
               {link({ href: "/thong-ke", label: "Tiến độ – Báo cáo", icon: "target" })}
+              {link({ href: "/bai-nghien-cuu", label: "Bài nghiên cứu", icon: "book" })}
             </div>
             {user.leader && (
               <>
@@ -123,9 +124,11 @@ export default function NavMenu({ user }: { user: NavUser }) {
             <>
               <div className="sheet-backdrop lg:hidden" onClick={() => setSheet(false)} aria-hidden />
               <div className="bottomsheet lg:hidden print:hidden" role="dialog" aria-label="Thêm chức năng">
+                <p className="navlabel !mt-0">Theo văn bản chỉ đạo</p>
+                <div className="navgroup">{link({ href: "/bai-nghien-cuu", label: "Bài nghiên cứu", icon: "book" }, true)}</div>
                 {user.leader && (
                   <>
-                    <p className="navlabel !mt-0">Tư liệu</p>
+                    <p className="navlabel">Tư liệu</p>
                     <div className="navgroup">{TU_LIEU.map((t) => link(t, true))}</div>
                   </>
                 )}
