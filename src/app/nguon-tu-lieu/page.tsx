@@ -15,7 +15,7 @@ export default async function Page() {
   const rows: SourceRow[] = (data ?? []).filter((r) => r.kind !== "mau_bieu").map((r) => ({ ...r, chars: r.text_content?.length ?? 0, text_content: undefined })) as SourceRow[];
   return (
     <div>
-      <h1 className="text-xl font-bold">Nguồn tư liệu cho AI</h1>
+      <h1 className="page-title">Nguồn tư liệu cho AI</h1>
       <p className="mb-4 mt-1 text-sm text-gray-600">
         AI chỉ tham khảo những nguồn đang bật khi soạn nội dung biên bản. Thầy thêm, bớt, bật, tắt từng nguồn như một cuốn sổ tư liệu.
       </p>

@@ -26,6 +26,8 @@ export async function POST(req: Request) {
     const { data: meeting } = await sb.from("shcm_meetings").select("*").eq("id", meetingId).maybeSingle();
     if (!meeting) throw new AiError("Không tìm thấy biên bản.", 404);
     if (meeting.status === "locked") throw new AiError("Biên bản đã khóa. Mở khóa rồi hoàn chỉnh lại.", 409);
+    // Chỉ giữ một lớp hoàn tác: đã hoàn chỉnh thì phải hoàn tác trước, tránh nội dung bị lặp khi hoàn tác.
+    if (!undo && meeting.finalized_at) throw new AiError("Biên bản đã được hoàn chỉnh. Thầy bấm “Hoàn tác” trước rồi hoàn chỉnh lại.", 409);
 
     const { data: secs } = await sb.from("shcm_sections").select("id, key, title, hint, part, position, layout").eq("meeting_id", meetingId).order("position");
     const sections = secs ?? [];

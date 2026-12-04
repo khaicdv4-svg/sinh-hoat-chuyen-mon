@@ -126,7 +126,7 @@ function buildBlocks(d: ExDoc): Block[] {
     if (!lines.length && prefix && !final) p(prefix);
   };
 
-  out.push({ runs: [{ t: "BIÊN BẢN SINH HOẠT CHUYÊN MÔN", b: true, size: 15 }], align: "center" });
+  out.push({ runs: [{ t: "NỘI DUNG SINH HOẠT CHUYÊN MÔN", b: true, size: 15 }], align: "center" });
   if (m.kind === "sinh_hoat" && m.week_from != null) {
     out.push({ runs: [{ t: `TỔ 4 TUẦN ${m.week_from} + ${m.week_to}`, b: true }], align: "center" });
   } else {

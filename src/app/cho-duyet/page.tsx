@@ -10,7 +10,7 @@ export default async function ChoDuyet() {
   return (
     <div className="mx-auto mt-12 grid max-w-md gap-4">
     <div className="card p-6">
-      <h1 className="text-lg font-semibold">
+      <h1 className="page-title !text-xl">
         {profile.status === "rejected" ? "Tài khoản chưa được chấp nhận" : "Tài khoản đang chờ duyệt"}
       </h1>
       <p className="mt-2 text-sm text-gray-600">

@@ -15,7 +15,7 @@ export default async function Page() {
   const rows: SourceRow[] = (data ?? []).map((r) => ({ ...r, chars: r.text_content?.length ?? 0, text_content: undefined })) as SourceRow[];
   return (
     <div>
-      <h1 className="text-xl font-bold">Biểu mẫu</h1>
+      <h1 className="page-title">Biểu mẫu</h1>
       <p className="mb-4 mt-1 text-sm text-gray-600">
         Thầy tải biên bản mẫu của trường, của tổ lên đây. Mỗi lần AI soạn biên bản, AI xem các mẫu đang bật để viết đúng bố cục, cách xưng hô và giọng văn.
         AI chỉ học cách trình bày, không chép lại nội dung của buổi họp cũ.

@@ -5,115 +5,151 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import ThemeSwitcher from "./ThemeSwitcher";
 import Logo from "./Logo";
+import Icon, { type IconName } from "./Icon";
 
 export type NavUser = {
   approved: boolean; leader: boolean; admin: boolean; name: string; roleLabel: string; team: string; unread: number;
 };
 
-const TU_LIEU = [
-  { href: "/ke-hoach", label: "Kế hoạch năm", icon: "🗓️" },
-  { href: "/van-ban-moi", label: "Văn bản", icon: "📄" },
-  { href: "/nguon-tu-lieu", label: "Nguồn tư liệu", icon: "📚" },
-  { href: "/mau-bieu", label: "Mẫu biểu", icon: "📝" },
+type Item = { href: string; label: string; icon: IconName; badge?: number };
+
+const TU_LIEU: Item[] = [
+  { href: "/ke-hoach", label: "Kế hoạch năm", icon: "calendar" },
+  { href: "/van-ban-moi", label: "Văn bản chỉ đạo", icon: "file" },
+  { href: "/nguon-tu-lieu", label: "Nguồn tư liệu cho AI", icon: "book" },
+  { href: "/mau-bieu", label: "Mẫu biểu", icon: "layers" },
 ];
 
+/**
+ * Menu chính. Máy tính: thanh bên trái chia nhóm. Điện thoại, máy tính bảng: thanh trên gọn
+ * và thanh dưới 4–5 ô, các mục ít dùng nằm trong ngăn "Thêm" kéo lên từ dưới.
+ */
 export default function NavMenu({ user }: { user: NavUser }) {
   const path = usePathname();
-  const inTuLieu = TU_LIEU.some((t) => path.startsWith(t.href));
-  const [tuLieu, setTuLieu] = useState(inTuLieu);
-  const [sheet, setSheet] = useState(false); // ngăn Tư liệu trên điện thoại
-  const [acct, setAcct] = useState(false); // thẻ tài khoản trên điện thoại
+  const [sheet, setSheet] = useState(false);
+  useEffect(() => { setSheet(false); }, [path]);
 
-  useEffect(() => { setSheet(false); setAcct(false); if (inTuLieu) setTuLieu(true); }, [path, inTuLieu]);
+  const on = (href: string) => (href === "/" ? path === "/" || path.startsWith("/bien-ban/") && !path.startsWith("/bien-ban/moi") : path.startsWith(href));
+  const inMore = [...TU_LIEU.map((t) => t.href), "/thanh-vien", "/cai-dat-ai", "/ho-so"].some((h) => path.startsWith(h));
 
-  const on = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
-  const item = (href: string, label: string, icon: string, sub = false, badge = 0) => (
-    <Link key={href} href={href} className={`navitem ${sub ? "navitem-sub" : ""} ${on(href) ? "navitem-on" : ""}`}>
-      <span aria-hidden className="navicon">{icon}</span>{label}
-      {badge > 0 && <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-[#e5484d] px-1 text-[11px] font-bold text-white">{badge}</span>}
+  const link = (it: Item, sub = false) => (
+    <Link key={it.href} href={it.href} className={`navitem ${sub ? "navitem-sub" : ""} ${on(it.href) ? "navitem-on" : ""}`}>
+      <span className="navicon"><Icon name={it.icon} size={19} /></span>{it.label}
+      {!!it.badge && <span className="navcount">{it.badge}</span>}
     </Link>
   );
 
+  const manage: Item[] = [
+    ...(user.admin ? [{ href: "/thanh-vien", label: "Thành viên tổ", icon: "users" as IconName }] : []),
+    ...(user.leader ? [{ href: "/cai-dat-ai", label: "Cài đặt AI", icon: "sparkles" as IconName }] : []),
+    { href: "/ho-so", label: "Hồ sơ của tôi", icon: "user" },
+  ];
+
   const account = (
-    <div className="grid gap-2 text-sm">
-      <div className="text-gray-600">{user.name}<span className="ml-1 text-xs text-gray-400">({user.roleLabel})</span></div>
-      <form action="/auth/signout" method="post"><button className="btn btn-sm w-full">Đăng xuất</button></form>
+    <div className="flex items-center gap-2.5 rounded-xl border border-[var(--line)] p-2">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--brand-wash)] font-bold text-[var(--brand-dark)]">
+        {(user.name || "?").trim().split(/\s+/).pop()?.charAt(0).toUpperCase()}
+      </span>
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block truncate text-sm font-semibold">{user.name}</span>
+        <span className="block text-xs text-gray-500">{user.roleLabel}</span>
+      </span>
+      <form action="/auth/signout" method="post">
+        <button className="iconbtn" aria-label="Đăng xuất" title="Đăng xuất"><Icon name="logout" size={18} /></button>
+      </form>
     </div>
   );
 
   return (
     <>
-      {/* Máy tính: thanh menu bên trái */}
+      {/* ===== Máy tính: thanh bên trái ===== */}
       <aside className="sidebar hidden print:hidden lg:flex">
         <Link href="/" className="sidebar-brand">
-          <Logo size={42} />
-          <span>Sinh hoạt<br />chuyên môn</span>
+          <Logo size={40} />
+          <span><b>Sổ sinh hoạt<br />chuyên môn</b><small>{user.team}</small></span>
         </Link>
+
         {user.approved && (
-          <nav className="mt-5 grid gap-1.5">
-            {item("/", "Danh sách biên bản", "📋")}
-            {item("/lich-sinh-hoat", "Lịch sinh hoạt", "📅")}
-            {item("/thong-ke", "Thống kê – Báo cáo", "📊")}
-            {item("/thong-bao", "Thông báo", "🔔", false, user.unread)}
-            {user.leader && item("/bien-ban/moi", "Tạo biên bản mới", "➕")}
+          <nav className="mt-4 grid" aria-label="Menu chính">
             {user.leader && (
-              <div className={tuLieu ? "navgroup" : ""}>
-                <button type="button" className={`navitem w-full ${inTuLieu ? "navitem-on" : ""}`} aria-expanded={tuLieu} onClick={() => setTuLieu(!tuLieu)}>
-                  <span aria-hidden className="navicon">📁</span>Tư liệu
-                  <span aria-hidden className="ml-auto text-xs">{tuLieu ? "▲" : "▼"}</span>
-                </button>
-                {tuLieu && <div className="mt-1 grid gap-0.5">{TU_LIEU.map((t) => item(t.href, t.label, t.icon, true))}</div>}
-              </div>
+              <Link href="/bien-ban/moi" className="btn btn-primary mx-1 mb-1 justify-start">
+                <Icon name="plus" size={18} /> Tạo biên bản
+              </Link>
             )}
-            {user.admin && item("/thanh-vien", "Thành viên", "👥")}
-            {item("/ho-so", "Hồ sơ", "🙍")}
-            {user.leader && item("/cai-dat-ai", "Cài đặt AI", "🤖")}
+            <p className="navlabel">Sinh hoạt tổ</p>
+            <div className="navgroup">
+              {link({ href: "/", label: "Tổng quan", icon: "home" })}
+              {link({ href: "/lich-sinh-hoat", label: "Lịch sinh hoạt", icon: "calendar" })}
+              {link({ href: "/thong-bao", label: "Thông báo", icon: "bell", badge: user.unread })}
+            </div>
+            <p className="navlabel">Theo văn bản chỉ đạo</p>
+            <div className="navgroup">
+              {link({ href: "/thong-ke", label: "Tiến độ – Báo cáo", icon: "target" })}
+            </div>
+            {user.leader && (
+              <>
+                <p className="navlabel">Tư liệu</p>
+                <div className="navgroup">{TU_LIEU.map((t) => link(t, true))}</div>
+              </>
+            )}
+            <p className="navlabel">Quản lí</p>
+            <div className="navgroup">{manage.map((t) => link(t, true))}</div>
           </nav>
         )}
-        <div className="mt-auto grid gap-3 pt-4">
+        <div className="mt-auto grid gap-2 pt-5">
           <ThemeSwitcher placement="up" />
           {account}
         </div>
       </aside>
 
-      {/* Điện thoại, máy tính bảng: thanh trên gọn + thanh chọn nhanh phía dưới */}
+      {/* ===== Điện thoại, máy tính bảng: thanh trên ===== */}
       <header className="mobilebar print:hidden lg:hidden">
-        <div className="flex items-center gap-2">
-          <Link href="/" className="mobilebar-title"><Logo size={30} /><span>Sinh hoạt chuyên môn</span></Link>
-          <ThemeSwitcher />
-          {user.approved && (
-            <Link href="/thong-bao" className="btn btn-sm relative" aria-label="Thông báo">
-              🔔{user.unread > 0 && <span className="absolute -right-1.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#e5484d] px-1 text-[10px] font-bold text-white">{user.unread}</span>}
-            </Link>
-          )}
-          <button type="button" className="btn btn-sm" aria-expanded={acct} aria-label="Tài khoản" onClick={() => setAcct(!acct)}>👤</button>
-        </div>
-        {acct && (
-          <div className="mobilemenu grid gap-3">
-            {user.admin && item("/thanh-vien", "Thành viên", "👥")}
-            {account}
-          </div>
+        <Link href="/" className="mobilebar-title"><Logo size={30} /><span className="truncate">Sinh hoạt chuyên môn</span></Link>
+        {user.approved && (
+          <Link href="/thong-bao" className="iconbtn" aria-label={`Thông báo${user.unread ? `, ${user.unread} chưa đọc` : ""}`}>
+            <Icon name="bell" size={21} />
+            {user.unread > 0 && <span className="dot">{user.unread}</span>}
+          </Link>
+        )}
+        {!user.approved && (
+          <form action="/auth/signout" method="post"><button className="iconbtn" aria-label="Đăng xuất"><Icon name="logout" size={20} /></button></form>
         )}
       </header>
 
+      {/* ===== Điện thoại, máy tính bảng: thanh dưới ===== */}
       {user.approved && (
         <>
-          {sheet && user.leader && (
-            <div className="bottomsheet lg:hidden print:hidden">
-              {TU_LIEU.map((t) => item(t.href, t.label, t.icon, true))}
-              {item("/cai-dat-ai", "Cài đặt AI", "🤖", true)}
-            </div>
+          {sheet && (
+            <>
+              <div className="sheet-backdrop lg:hidden" onClick={() => setSheet(false)} aria-hidden />
+              <div className="bottomsheet lg:hidden print:hidden" role="dialog" aria-label="Thêm chức năng">
+                {user.leader && (
+                  <>
+                    <p className="navlabel !mt-0">Tư liệu</p>
+                    <div className="navgroup">{TU_LIEU.map((t) => link(t, true))}</div>
+                  </>
+                )}
+                <p className="navlabel">Quản lí</p>
+                <div className="navgroup">{manage.map((t) => link(t, true))}</div>
+                <div className="mt-4 grid gap-2">
+                  <ThemeSwitcher placement="up" />
+                  {account}
+                </div>
+              </div>
+            </>
           )}
           <nav className="bottombar print:hidden lg:hidden" aria-label="Menu chính">
-            <Link href="/" className={on("/") ? "on" : ""}><span className="ico" aria-hidden>📋</span>Biên bản</Link>
-            <Link href="/lich-sinh-hoat" className={on("/lich-sinh-hoat") ? "on" : ""}><span className="ico" aria-hidden>📅</span>Lịch</Link>
-            {user.leader && <Link href="/bien-ban/moi" className={on("/bien-ban/moi") ? "on" : ""}><span className="ico" aria-hidden>➕</span>Tạo mới</Link>}
+            <Link href="/" className={on("/") ? "on" : ""}><span className="ico"><Icon name="home" size={21} /></span>Tổng quan</Link>
+            <Link href="/lich-sinh-hoat" className={on("/lich-sinh-hoat") ? "on" : ""}><span className="ico"><Icon name="calendar" size={21} /></span>Lịch</Link>
             {user.leader && (
-              <button type="button" className={inTuLieu || sheet ? "on" : ""} aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
-                <span className="ico" aria-hidden>📁</span>Tư liệu
-              </button>
+              <Link href="/bien-ban/moi" className={`fab ${on("/bien-ban/moi") ? "on" : ""}`} aria-label="Tạo biên bản">
+                <span className="ico"><Icon name="plus" size={24} /></span>Tạo mới
+              </Link>
             )}
-            <Link href="/ho-so" className={on("/ho-so") ? "on" : ""}><span className="ico" aria-hidden>🙍</span>Hồ sơ</Link>
+            <Link href="/thong-ke" className={on("/thong-ke") ? "on" : ""}><span className="ico"><Icon name="target" size={21} /></span>Tiến độ</Link>
+            <button type="button" className={inMore || sheet ? "on" : ""} aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
+              <span className="ico"><Icon name={sheet ? "close" : "grid"} size={21} /></span>Thêm
+            </button>
           </nav>
         </>
       )}

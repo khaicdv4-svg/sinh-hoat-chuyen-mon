@@ -37,7 +37,7 @@ export default function ExportBar({ meetingId, locked, finalizedAt, models, defa
         <button type="button" className="btn btn-accent btn-lg" onClick={() => setView(view === null ? Date.now() : null)}>
           {view === null ? "👁 Xem trước nội dung biên bản" : "Đóng xem trước"}
         </button>
-        {!locked && models && (
+        {!locked && models && !finalizedAt && (
           <button type="button" className="btn btn-primary btn-lg" disabled={!!busy} onClick={() => finalize(false)}>
             {busy === "final" ? "AI đang hoàn chỉnh (1–2 phút)…" : "✨ Hoàn chỉnh biên bản"}
           </button>

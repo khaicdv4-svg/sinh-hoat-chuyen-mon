@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Icon from "./Icon";
 import { DEFAULT_THEME, PRESETS, THEME_KEY, type Theme } from "@/lib/theme";
 
 declare global {
@@ -48,7 +49,7 @@ export default function ThemeSwitcher({ placement = "down" }: { placement?: "dow
   return (
     <div className="relative" ref={box}>
       <button type="button" className="btn btn-sm w-full" aria-expanded={open} onClick={() => setOpen(!open)}>
-        🎨 Giao diện
+        <Icon name="palette" size={17} /> Màu, cỡ chữ
       </button>
       {open && (
         <div className={`theme-panel text-sm ${placement === "up" ? "theme-panel-up" : ""}`}>

@@ -1,6 +1,8 @@
 # Sinh hoạt chuyên môn — Tổ 4
 
-Next.js 15 + Supabase. Cơ sở dữ liệu đã dựng sẵn trên dự án `hoc-ma-vui-dev` (bảng tiền tố `shcm_`).
+Next.js 15 + Supabase. Luật của dự án: **SPEC.md**. Lộ trình: **ROADMAP.md**. AI sửa app đọc **CLAUDE.md** trước.
+
+ Cơ sở dữ liệu đã dựng sẵn trên dự án `hoc-ma-vui-dev` (bảng tiền tố `shcm_`).
 File tạo bảng: `supabase/migrations/001_shcm_init.sql` (đã chạy, không chạy lại).
 
 ## Đưa lên Vercel
@@ -24,3 +26,9 @@ File tạo bảng: `supabase/migrations/001_shcm_init.sql` (đã chạy, không 
 - Thông báo trong ứng dụng (chuông ở menu, bảng `shcm_notifications`). Cần `SUPABASE_SERVICE_ROLE_KEY` trên máy chủ để tạo thông báo.
 - Gửi thêm thư điện tử là tùy chọn: đặt `RESEND_API_KEY` và `MAIL_FROM` trên Vercel. Không đặt thì chỉ có thông báo trong ứng dụng.
 - Tư liệu › Mẫu biểu: tệp tải lên được AI đọc mỗi lần soạn biên bản (học bố cục, giọng văn, không chép nội dung cũ).
+
+## Sửa lỗi rà soát 12/2026 (migration 009, cần chạy)
+Mở Supabase › SQL Editor › New query, dán toàn bộ nội dung `supabase/migrations/009_shcm_sua_loi_ra_soat_12_2026.sql`, bấm Run.
+- Người chưa được duyệt tự khai hồ sơ: tên vào danh sách tổ ở trạng thái ẩn, duyệt xong mới hiện.
+- Duyệt tài khoản thì tên hiện trong tổ, từ chối thì ẩn.
+- Giáo viên không chuyển được ý kiến sang mục không có quyền ghi.

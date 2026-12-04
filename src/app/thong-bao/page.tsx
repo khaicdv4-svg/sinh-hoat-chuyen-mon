@@ -1,3 +1,4 @@
+import Icon from "@/components/Icon";
 import Link from "next/link";
 import { requireMember } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -16,14 +17,14 @@ export default async function Page() {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-bold">Thông báo</h1>
+        <h1 className="page-title">Thông báo</h1>
         {unread > 0 && <MarkRead />}
       </div>
       <div className="listcard mt-4">
         {list.length === 0 && <p className="text-sm text-gray-500">Chưa có thông báo nào.</p>}
         {list.map((n) => (
           <div key={n.id} className="listrow !grid-cols-[2.8rem_minmax(0,1fr)]">
-            <span className="docicon" aria-hidden>{n.read_at ? "🔔" : "🔴"}</span>
+            <span className={`docicon ${n.read_at ? "" : "docicon-late"}`} aria-hidden><Icon name="bell" size={18} /></span>
             <div className="min-w-0">
               <p className={n.read_at ? "font-medium" : "font-bold"}>{n.title}</p>
               {n.body && <p className="whitespace-pre-wrap text-sm text-gray-600">{n.body}</p>}

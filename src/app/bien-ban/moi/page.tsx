@@ -12,7 +12,7 @@ export default async function Page() {
   ]);
   return (
     <div>
-      <h1 className="text-xl font-semibold">Thêm biên bản</h1>
+      <h1 className="page-title">Thêm biên bản</h1>
       <p className="mb-4 mt-1 text-sm text-gray-600">Ví dụ biên bản thống nhất đề kiểm tra, biên bản chuyên đề riêng. Chọn mẫu có sẵn, hoặc mô tả để AI dựng đề mục, hoặc sao từ biên bản đã có.</p>
       <NewMeeting
         me={me.id}

@@ -19,7 +19,7 @@ export default async function Page() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold">Lịch sinh hoạt chuyên môn</h1>
+      <h1 className="page-title">Lịch sinh hoạt chuyên môn</h1>
       <p className="mb-4 mt-1 text-sm text-gray-600">
         Mỗi buổi họp có hai hình thức: sinh hoạt trực tiếp hoặc sinh hoạt trực tuyến.
         {leader ? " Thầy chọn hình thức cho từng buổi rồi bấm \"Lưu và gửi thông báo\", cả tổ sẽ nhận được thông báo trong ứng dụng." : " Hình thức họp do tổ trưởng chọn, bạn sẽ nhận thông báo khi có thay đổi."}

@@ -75,7 +75,10 @@ export async function setMeetingFormat(
         else sent = userIds.length;
       }
       if (mailEnabled()) {
-        const emails = Array.from(new Set(targets.map((x) => x.email?.trim()).filter((e): e is string => !!e)));
+        // Không gửi thư cho chính tổ trưởng, giống thông báo trong ứng dụng
+        const myEmail = (me.email ?? "").trim().toLowerCase();
+        const emails = Array.from(new Set(targets.filter((x) => x.user_id !== me.id)
+          .map((x) => x.email?.trim().toLowerCase()).filter((e): e is string => !!e && e !== myEmail)));
         const results = await Promise.all(emails.map((e) => sendMail(e, title, body)));
         emailed = results.filter(Boolean).length;
       }

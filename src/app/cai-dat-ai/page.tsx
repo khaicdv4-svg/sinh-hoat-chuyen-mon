@@ -17,7 +17,7 @@ export default async function Page() {
   const idxOf = (id?: string) => Math.max(0, s.models.findIndex((m) => m.id === id));
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-xl font-semibold">Cài đặt AI</h1>
+      <h1 className="page-title">Cài đặt AI</h1>
       <p className="mb-5 mt-1 text-sm text-gray-600">Chỉ tổ trưởng thấy trang này. Khóa lưu trên máy chủ, không hiện lại trên màn hình.</p>
       <AiSettingsForm
         key={JSON.stringify([s.models, s.defaultId, s.routes, saved.ai_api_key ? saved.ai_api_key.slice(-4) : ""])}

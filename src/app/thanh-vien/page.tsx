@@ -18,7 +18,7 @@ export default async function Page() {
   const rest = all.filter((p) => p.status !== "pending");
   return (
     <div>
-      <h1 className="text-xl font-semibold">Thành viên tổ</h1>
+      <h1 className="page-title">Thành viên tổ</h1>
       <p className="mb-3 mt-1 text-sm text-gray-600">
         Danh sách này dùng cho phần thành phần tham dự, điểm danh, ý kiến và chữ ký trong biên bản. Thầy cô nào có email ở đây thì khi đăng nhập
         sẽ tự nối với tên của mình.

@@ -100,7 +100,7 @@ export default function MeetingHeader({
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs uppercase tracking-wide text-gray-500">{SCHOOL_NAME} · {TEAM_NAME}</p>
-          <h1 className="text-lg font-semibold leading-snug sm:text-xl">{meeting.title}</h1>
+          <h1 className="page-title !text-xl leading-snug sm:!text-2xl">{meeting.title}</h1>
           <p className="mt-1 text-sm text-gray-600">
             {weekText && <b>{weekText}</b>}{weekText ? " · " : ""}
             {meeting.meeting_date ? `${fmtWeekday(meeting.meeting_date)}, ${fmtDate(meeting.meeting_date)}` : "Chưa định ngày"}
