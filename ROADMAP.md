@@ -34,6 +34,7 @@ App sinh hoạt chuyên môn là dự án dài hạn. Làm theo thứ tự giai 
 - [x] Đối chiếu 5 nhóm nội dung, nghiên cứu bài học 4 bước, sinh hoạt cụm (chỉ đọc)
 - [x] **Bài nghiên cứu**: gắn môn, bài học hay chuyên đề, người dạy minh họa, các buổi đã làm; tiến độ 4 bước; đếm chỉ tiêu 2 bài mỗi môn (migration 010)
 - [x] Xuất biên bản đầy đủ hoặc tùy chọn mục lớn
+- [x] Đếm đủ 13 môn học và hoạt động giáo dục bắt buộc ở tiểu học
 - [x] Ẩn mẫu trùng (NCBH 4 bước cũ, Phần đầu mọi buổi); tự ghi giai đoạn NCBH khi gắn mẫu
 - [ ] **Chạy migration 010 trên Supabase**
 - [ ] Trong biên bản: hiện "Thuộc bài nghiên cứu…" và gắn bài ngay tại biên bản
@@ -54,4 +55,3 @@ App sinh hoạt chuyên môn là dự án dài hạn. Làm theo thứ tự giai 
 
 - Khi nhiều tổ cùng dùng: mỗi tổ một app riêng hay một app cho cả trường?
 - Cán bộ quản lí, đại diện cụm có được góp ý vào biên bản không, hay chỉ xem?
-- Danh sách môn để đếm bài nghiên cứu: hiện là 7 môn tổ 4 dạy (Tiếng Việt, Toán, Đạo đức, Khoa học, Lịch sử và Địa lí, Công nghệ, Hoạt động trải nghiệm). Có thêm hay bớt môn nào không?

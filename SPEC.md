@@ -91,7 +91,7 @@ App phản ánh văn bản ở ba chỗ: khung biên bản (các mục), lời n
 
 Trong app: biên bản là buổi họp; **Bài nghiên cứu** (`shcm_lessons`) là một bài học hoặc chuyên đề, gắn môn và các buổi đã làm (`shcm_lesson_meetings`). Bước của bài lấy từ đề mục đã có nội dung trong các buổi gắn với bài: Bước 1 `ncbh_b1`; Bước 2 `ncbh_b2`; Bước 3 `ncbh_b3`, `ncbh_phan_tich`, `ncbh_y_kien`; Bước 4 `ncbh_b4` hoặc mục IV `van_dung` của chính buổi phân tích. Bài **xong** khi có Bước 3 hoặc Bước 4.
 
-**Chỉ tiêu tối thiểu một năm:** mỗi môn 2 bài nghiên cứu (đếm theo môn ở trang Bài nghiên cứu); sinh hoạt cụm ít nhất 2 lần.
+**Chỉ tiêu tối thiểu một năm:** mỗi môn 2 bài nghiên cứu, đếm đủ 13 môn học và hoạt động giáo dục bắt buộc ở tiểu học (`MON_HOC` trong `src/lib/cong-van.ts`); sinh hoạt cụm ít nhất 2 lần.
 
 **Mẫu đề mục:** dùng khung của trường (`khung_sh`), `ncbh_12`, `ncbh_34`, `chuyen_de`, `tai_lieu`, `thong_nhat_de`, `ket_luan`. Hai mẫu cũ trùng (`ncbh` 4 bước, `base_dau`) bị ẩn khi chọn (`HIDDEN_TEMPLATE_KEYS`), dữ liệu cũ vẫn giữ. Gắn mẫu `ncbh_12`, `ncbh_34` thì app tự ghi giai đoạn ở đầu biên bản nếu còn trống. Mục "Công tác chủ nhiệm" giữ vì có trong mẫu biên bản của trường.
 

@@ -98,9 +98,13 @@ export function tinhTienDo(meetings: MeetingLite[], sections: SectionLite[], fil
 
 /* ---------------- Bài nghiên cứu (bảng shcm_lessons, migration 010) ---------------- */
 
-/** Các môn tổ 4 dạy, theo chương trình lớp 4. Môn khác vẫn nhập tay được. */
+/**
+ * Đủ các môn học và hoạt động giáo dục bắt buộc ở tiểu học (Chương trình GDPT 2018), theo thứ tự trong chương trình.
+ * Tự nhiên và Xã hội học ở lớp 1–3; Khoa học, Lịch sử và Địa lí ở lớp 4–5; Tin học, Công nghệ từ lớp 3. Môn khác vẫn nhập tay được.
+ */
 export const MON_HOC = [
-  "Tiếng Việt", "Toán", "Đạo đức", "Khoa học", "Lịch sử và Địa lí", "Công nghệ", "Hoạt động trải nghiệm",
+  "Tiếng Việt", "Toán", "Tiếng Anh", "Đạo đức", "Tự nhiên và Xã hội", "Khoa học", "Lịch sử và Địa lí",
+  "Tin học", "Công nghệ", "Giáo dục thể chất", "Âm nhạc", "Mĩ thuật", "Hoạt động trải nghiệm",
 ] as const;
 
 export type LessonRow = {
