@@ -71,7 +71,7 @@ export default function AiSettingsForm({
     <form action={saveAction} className="grid gap-4">
       {!hasDb && (
         <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          Chưa lưu được trong app: Vercel còn thiếu biến SUPABASE_SERVICE_ROLE_KEY.
+          Chưa lưu được trong app: Vercel còn thiếu biến SUPABASE_SECRET_KEY.
         </p>
       )}
 

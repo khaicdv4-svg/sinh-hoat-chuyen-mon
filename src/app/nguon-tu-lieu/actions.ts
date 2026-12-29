@@ -47,7 +47,7 @@ export async function deleteSource(id: string): Promise<R> {
 export async function saveSkill(text: string): Promise<R> {
   await requireLeader();
   const db = adminDb();
-  if (!db) return { ok: false, error: "Máy chủ chưa có SUPABASE_SERVICE_ROLE_KEY." };
+  if (!db) return { ok: false, error: "Máy chủ chưa có SUPABASE_SECRET_KEY." };
   const { error } = await db.from("shcm_settings").upsert({ key: "ai_skill", value: text.slice(0, 30000) }, { onConflict: "key" });
   if (error) return { ok: false, error: error.message };
   revalidatePath("/nguon-tu-lieu");

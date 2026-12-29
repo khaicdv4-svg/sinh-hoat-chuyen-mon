@@ -50,7 +50,7 @@ export async function setMeetingFormat(
   if (input.notify) {
     const db = adminDb();
     if (!db) {
-      note = "Đã lưu hình thức họp nhưng chưa gửi được thông báo vì máy chủ thiếu SUPABASE_SERVICE_ROLE_KEY.";
+      note = "Đã lưu hình thức họp nhưng chưa gửi được thông báo vì máy chủ thiếu SUPABASE_SECRET_KEY.";
     } else {
       const where = input.format === "truc_tuyen" ? `qua ${platform}` : `tại ${place || m.place}`;
       const weeks = m.week_from != null ? ` (tuần ${m.week_from}${m.week_to && m.week_to !== m.week_from ? ` + ${m.week_to}` : ""})` : "";

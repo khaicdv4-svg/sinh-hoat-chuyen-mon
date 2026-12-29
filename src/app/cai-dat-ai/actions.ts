@@ -10,7 +10,7 @@ export type AiFormState = { ok: boolean; message: string } | null;
 export async function saveAiSettings(_prev: AiFormState, formData: FormData): Promise<AiFormState> {
   await requireLeader();
   const db = adminDb();
-  if (!db) return { ok: false, message: "Máy chủ chưa có SUPABASE_SERVICE_ROLE_KEY. Cần thêm biến này trên Vercel một lần." };
+  if (!db) return { ok: false, message: "Máy chủ chưa có SUPABASE_SECRET_KEY. Cần thêm biến này trên Vercel một lần." };
 
   const apiKey = String(formData.get("apiKey") ?? "").trim();
   const models: AiModelEntry[] = parseModels(String(formData.get("models") ?? "[]")).map((m, i) => ({ ...m, id: `m${i + 1}` }));
