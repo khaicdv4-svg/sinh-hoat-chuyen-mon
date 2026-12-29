@@ -18,19 +18,14 @@ export default async function Page() {
   const rest = all.filter((p) => p.status !== "pending");
   return (
     <div>
-      <h1 className="text-xl font-semibold">Thành viên tổ</h1>
-      <p className="mb-3 mt-1 text-sm text-gray-600">
-        Danh sách này dùng cho phần thành phần tham dự, điểm danh, ý kiến và chữ ký trong biên bản. Thầy cô nào có email ở đây thì khi đăng nhập
-        sẽ tự nối với tên của mình.
-      </p>
+      <h1 className="mb-4 text-xl font-bold">Thành viên</h1>
       <Roster key={(roster ?? []).map((m) => m.id).join(",")} members={(roster ?? []) as Member[]} />
 
-      <h2 className="mb-2 mt-8 font-semibold">Tài khoản chờ duyệt ({pending.length})</h2>
+      {pending.length > 0 && <h2 className="mb-2 mt-8 font-semibold">Chờ duyệt ({pending.length})</h2>}
       <div className="grid gap-2">
-        {pending.length === 0 && <p className="text-sm text-gray-500">Không có tài khoản nào chờ duyệt.</p>}
         {pending.map((p) => <MemberRow key={p.id} p={p} />)}
       </div>
-      <h2 className="mb-2 mt-8 font-semibold">Tài khoản đã xử lí</h2>
+      <h2 className="mb-2 mt-8 font-semibold">Tài khoản</h2>
       <div className="grid gap-2">{rest.map((p) => <MemberRow key={p.id} p={p} />)}</div>
     </div>
   );

@@ -1,13 +1,14 @@
 "use client";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Attendance, CalendarWeek, Meeting, Member, Template } from "@/lib/types";
 import {
-  acceptAllProposals, applyTemplate, lockMeeting, saveAttendance, saveMinutes, unlockMeeting, updateMeeting,
+  acceptAllProposals, applyTemplate, saveAttendance, saveMinutes, updateMeeting,
 } from "@/app/actions";
 import { createClient } from "@/lib/supabase/client";
 import { fmtDate, fmtTime, fmtWeekday, memberName, safeFileName } from "@/lib/format";
-import { BUCKET, SCHOOL_NAME, TEAM_NAME } from "@/lib/constants";
+import { BUCKET } from "@/lib/constants";
+import Menu from "@/components/Menu";
 
 type R = { ok: boolean; error?: string };
 
@@ -35,7 +36,7 @@ export default function MeetingHeader({
   const absent = attendance.filter((a) => !a.present);
   const notes = calendar.filter((c) => meeting.week_from != null && meeting.week_to != null && c.week_no >= meeting.week_from && c.week_no <= meeting.week_to && c.note);
 
-  const [f, setF] = useState({
+  const readInfo = () => ({
     meeting_date: meeting.meeting_date ?? "",
     meeting_time: (meeting.meeting_time ?? "14:00").slice(0, 5),
     place: meeting.place ?? "",
@@ -44,18 +45,25 @@ export default function MeetingHeader({
     topic: meeting.topic ?? "",
     ncbh_stage: meeting.ncbh_stage ?? "",
   });
-  const [att, setAtt] = useState(() =>
+  const readAtt = () =>
     Object.fromEntries(active.map((m) => {
       const a = attendance.find((x) => x.member_id === m.id);
       return [m.id, { present: a ? a.present : true, reason: a?.reason ?? "" }];
-    })),
-  );
-  const [vote, setVote] = useState({
+    }));
+  const readVote = () => ({
     end_time: (meeting.end_time ?? "").slice(0, 5),
     vote_agree: meeting.vote_agree?.toString() ?? "",
     vote_total: meeting.vote_total?.toString() ?? "",
     vote_other: meeting.vote_other ?? "",
   });
+  const [f, setF] = useState(readInfo);
+  const [att, setAtt] = useState(readAtt);
+  const [vote, setVote] = useState(readVote);
+  // Trợ lý AI hoặc người khác vừa ghi thông tin mới thì các ô phải theo, nếu không bấm Lưu sẽ ghi đè bằng số cũ.
+  const infoSig = JSON.stringify(readInfo()), attSig = JSON.stringify(readAtt()), voteSig = JSON.stringify(readVote());
+  useEffect(() => setF(JSON.parse(infoSig)), [infoSig]);
+  useEffect(() => setAtt(JSON.parse(attSig)), [attSig]);
+  useEffect(() => setVote(JSON.parse(voteSig)), [voteSig]);
 
   const run = (fn: () => Promise<R>, after?: () => void) =>
     start(async () => {
@@ -83,7 +91,7 @@ export default function MeetingHeader({
       const res = await fetch("/api/ai/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ meetingId: meeting.id, fileId: data.id }) });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || "AI chưa đọc được tệp.");
-      setOk(`AI đã đưa ${j.entries} đoạn vào ${j.sections} mục${j.newSections ? `, thêm ${j.newSections} mục mới` : ""}${j.skipped ? `, bỏ qua ${j.skipped} chỗ còn chấm chấm để trống` : ""}. Các đoạn đang ở dạng đề xuất (khung tím), thầy xem lại rồi bấm "Nhận tất cả".`);
+      setOk(`Đã đưa ${j.entries} đoạn vào ${j.sections} mục${j.newSections ? `, thêm ${j.newSections} mục mới` : ""}, chờ thầy nhận.`);
       setPanel("");
       if (fileIn.current) fileIn.current.value = "";
       setPicked("");
@@ -92,64 +100,67 @@ export default function MeetingHeader({
     setImporting(false);
   }
 
-  const weekText = meeting.week_from != null ? `Tuần ${meeting.week_from}${meeting.week_to && meeting.week_to !== meeting.week_from ? ` – ${meeting.week_to}` : ""}` : "";
   const canEdit = leader && !locked;
+
+  const toggleBtn = (id: typeof panel, label: string) => (
+    <button type="button" className={`btn btn-sm ${panel === id ? "btn-primary" : ""}`} aria-expanded={panel === id} onClick={() => toggle(id)}>{label}</button>
+  );
 
   return (
     <div className="card mt-2 p-4">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs uppercase tracking-wide text-gray-500">{SCHOOL_NAME} · {TEAM_NAME}</p>
-          <h1 className="text-lg font-semibold leading-snug sm:text-xl">{meeting.title}</h1>
-          <p className="mt-1 text-sm text-gray-600">
-            {weekText && <b>{weekText}</b>}{weekText ? " · " : ""}
+          <h1 className="text-lg font-bold leading-snug sm:text-xl">{meeting.title}</h1>
+          <p className="mt-0.5 text-sm text-gray-600">
             {meeting.meeting_date ? `${fmtWeekday(meeting.meeting_date)}, ${fmtDate(meeting.meeting_date)}` : "Chưa định ngày"}
             {meeting.meeting_time ? `, ${fmtTime(meeting.meeting_time)}` : ""}
           </p>
         </div>
-        <span className={`badge shrink-0 ${locked ? "badge-locked" : "badge-open"}`}>{locked ? "Đã khóa" : "Đang mở"}</span>
-      </div>
-
-      <div className="toolbar mt-3 border-t border-[var(--line)] pt-3">
-        <button type="button" className={`btn btn-sm ${panel === "info" ? "btn-primary" : ""}`} aria-expanded={panel === "info"} onClick={() => toggle("info")}>ℹ️ Thông tin buổi họp</button>
-        {canMinutes && <button type="button" className={`btn btn-sm ${panel === "att" ? "btn-primary" : ""}`} onClick={() => toggle("att")}>✅ Điểm danh</button>}
-        {canMinutes && <button type="button" className={`btn btn-sm ${panel === "vote" ? "btn-primary" : ""}`} onClick={() => toggle("vote")}>🗳 Biểu quyết</button>}
-        {canEdit && <button type="button" className={`btn btn-sm btn-accent`} onClick={() => toggle("import")}>📄 Nhập Word</button>}
-        {canEdit && (pendingOpinions ?? 0) > 0 && <span className="badge badge-ai shrink-0 whitespace-nowrap">{pendingOpinions} ý kiến chờ xem</span>}
-        {canEdit && proposals > 0 && (
-          <button type="button" className="btn btn-sm btn-primary" disabled={pending} onClick={() => confirm(`Nhận cả ${proposals} đề xuất vào biên bản?`) && run(() => acceptAllProposals(meeting.id))}>
-            ✔ Nhận {proposals} đề xuất
-          </button>
-        )}
-        {canEdit && templates.length > 0 && (
-          <select className="input !w-auto !py-1 text-sm" defaultValue="" disabled={pending}
-            onChange={(e) => { const v = e.target.value; e.target.value = ""; if (v) run(() => applyTemplate(meeting.id, v)); }}>
-            <option value="">+ Thêm bộ đề mục…</option>
-            {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
+        {locked && <span className="badge badge-locked shrink-0">Đã khóa</span>}
+        {canEdit && (
+          <Menu>
+            <button type="button" onClick={() => setPanel("import")}>📄 Nhập từ Word, PDF</button>
+            {templates.map((t) => <button key={t.id} type="button" disabled={pending} onClick={() => run(() => applyTemplate(meeting.id, t.id))}>＋ Thêm mục: {t.name}</button>)}
+          </Menu>
         )}
       </div>
 
-      {panel === "info" && (
-        <div className="mt-3 grid gap-1 border-t border-[var(--line)] pt-3 text-sm text-gray-700">
-          {meeting.place && <p>Địa điểm: {meeting.place}</p>}
-          {meeting.format && (
-            <p>
-              Hình thức: <b>{meeting.format === "truc_tuyen" ? "Sinh hoạt trực tuyến" : "Sinh hoạt trực tiếp"}</b>
-              {meeting.format === "truc_tuyen" && meeting.online_link && (
-                <> · <a href={meeting.online_link} target="_blank" rel="noreferrer" className="font-semibold text-[var(--brand)] underline">Vào phòng họp{meeting.online_platform ? ` (${meeting.online_platform})` : ""}</a></>
-              )}
-            </p>
+      {meeting.format === "truc_tuyen" && meeting.online_link && (
+        <a href={meeting.online_link} target="_blank" rel="noreferrer" className="btn btn-primary btn-sm mt-3">💻 Vào phòng họp</a>
+      )}
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {toggleBtn("info", "Thông tin")}
+        {canMinutes && toggleBtn("att", "Điểm danh")}
+        {canMinutes && toggleBtn("vote", "Biểu quyết")}
+      </div>
+
+      {canEdit && (proposals > 0 || (pendingOpinions ?? 0) > 0) && (
+        <div className="proposal mt-3 flex flex-wrap items-center gap-2">
+          <span className="min-w-0 flex-1 font-semibold">
+            Chờ thầy xem: {[proposals ? `${proposals} đề xuất` : "", pendingOpinions ? `${pendingOpinions} ý kiến` : ""].filter(Boolean).join(", ")}
+          </span>
+          {proposals > 0 && (
+            <button type="button" className="btn btn-sm btn-primary" disabled={pending} onClick={() => confirm(`Nhận cả ${proposals} đề xuất vào biên bản?`) && run(() => acceptAllProposals(meeting.id))}>
+              Nhận {proposals} đề xuất
+            </button>
           )}
-          <p>Chủ trì: {chair ? memberName(chair) : "chưa chọn"} · Thư ký: {sec ? memberName(sec) : "chưa phân công"}</p>
+        </div>
+      )}
+
+      {panel === "info" && !canEdit && (
+        <div className="mt-3 grid gap-1 border-t border-[var(--line)] pt-3 text-sm">
+          {meeting.place && <p>Địa điểm: {meeting.place}</p>}
+          <p>Chủ trì: {chair ? memberName(chair) : "chưa chọn"}</p>
+          <p>Thư ký: {sec ? memberName(sec) : "chưa phân công"}</p>
           <p>
             {attendance.length
-              ? `Có mặt ${active.length - absent.length}/${active.length}` + (absent.length ? ` · Vắng: ${absent.map((a) => { const m = byId(a.member_id); return `${m ? memberName(m) : "?"}${a.reason ? ` (${a.reason})` : ""}`; }).join("; ")}` : "")
+              ? `Có mặt ${active.length - absent.length}/${active.length}` + (absent.length ? `, vắng: ${absent.map((a) => { const m = byId(a.member_id); return `${m ? memberName(m) : "?"}${a.reason ? ` (${a.reason})` : ""}`; }).join("; ")}` : "")
               : "Chưa điểm danh"}
           </p>
           {meeting.ncbh_stage && <p>Giai đoạn NCBH: {meeting.ncbh_stage}</p>}
           {meeting.topic && <p>Nội dung chính: {meeting.topic}</p>}
-          {notes.map((n) => <p key={n.week_no} className="text-xs text-amber-800">Tuần {n.week_no}: {n.note}</p>)}
+          {notes.map((n) => <p key={n.week_no} className="text-amber-800">Tuần {n.week_no}: {n.note}</p>)}
         </div>
       )}
       {panel === "info" && canEdit && (
@@ -169,11 +180,11 @@ export default function MeetingHeader({
               {active.map((m) => <option key={m.id} value={m.id}>{memberName(m)}{m.user_id ? "" : " (chưa có tài khoản)"}</option>)}
             </select>
           </label>
-          <label className="text-sm sm:col-span-2">Giai đoạn NCBH đang thực hiện (hiện giữa trang biên bản)
-            <input className="input mt-1" placeholder="Ví dụ: BƯỚC 3 - PHÂN TÍCH BÀI HỌC; BƯỚC 4 - VẬN DỤNG KẾT QUẢ VÀO DẠY HỌC HẰNG NGÀY" value={f.ncbh_stage} onChange={(e) => setF({ ...f, ncbh_stage: e.target.value })} />
+          <label className="text-sm sm:col-span-2">Giai đoạn NCBH
+            <input className="input mt-1" placeholder="BƯỚC 3 - PHÂN TÍCH BÀI HỌC" value={f.ncbh_stage} onChange={(e) => setF({ ...f, ncbh_stage: e.target.value })} />
           </label>
-          <label className="text-sm sm:col-span-2">Nội dung chính (chỉ hiện trong ứng dụng)<input className="input mt-1" value={f.topic} onChange={(e) => setF({ ...f, topic: e.target.value })} /></label>
-          <p className="text-xs text-gray-500 sm:col-span-2">Thư ký có tài khoản sẽ được ghi ý kiến thay các thành viên, điểm danh và ghi biểu quyết trong buổi này.</p>
+          <label className="text-sm sm:col-span-2">Nội dung chính<input className="input mt-1" value={f.topic} onChange={(e) => setF({ ...f, topic: e.target.value })} /></label>
+          {notes.map((n) => <p key={n.week_no} className="text-sm text-amber-800 sm:col-span-2">Tuần {n.week_no}: {n.note}</p>)}
           <div className="sm:col-span-2">
             <button className="btn btn-primary btn-sm" disabled={pending}
               onClick={() => run(() => updateMeeting(meeting.id, {
@@ -227,11 +238,7 @@ export default function MeetingHeader({
 
       {panel === "import" && leader && (
         <div className="mt-3 border-t border-[var(--line)] pt-3 text-sm">
-          <p className="text-gray-600">
-            Tải biên bản Word (.docx) hoặc PDF đã soạn sẵn. AI đọc rồi đưa từng đoạn vào đúng mục, ý kiến của ai gắn đúng tên người đó, mục nào chưa có thì thêm.
-            Những chỗ còn chấm chấm để trống. Mọi đoạn ở dạng đề xuất, thầy duyệt rồi mới vào biên bản.
-          </p>
-          <div className="mt-3 flex flex-wrap items-stretch gap-3">
+          <div className="flex flex-wrap items-stretch gap-3">
             <label className={`filepick ${dragOver ? "drag" : ""}`}
               onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}
@@ -243,15 +250,15 @@ export default function MeetingHeader({
                   fileIn.current.files = dt.files; setPicked(f.name);
                 }
               }}>
-              <span className="btn btn-accent btn-lg">📄 Chọn tệp biên bản</span>
+              <span className="btn btn-accent">📄 Chọn tệp</span>
               <span className="min-w-0 flex-1 break-words font-medium">
-                {picked || "Chưa chọn tệp. Bấm vào đây hoặc kéo tệp .docx, .pdf thả vào."}
+                {picked || "Word (.docx) hoặc PDF"}
               </span>
               <input ref={fileIn} type="file" accept=".docx,.pdf" className="sr-only"
                 onChange={(e) => setPicked(e.target.files?.[0]?.name ?? "")} />
             </label>
-            <button className="btn btn-primary btn-lg" disabled={importing || !picked} onClick={importFile}>
-              {importing ? "AI đang đọc (khoảng 1 phút)…" : "Nhập vào biên bản"}
+            <button className="btn btn-primary" disabled={importing || !picked} onClick={importFile}>
+              {importing ? "AI đang đọc…" : "Nhập"}
             </button>
           </div>
         </div>

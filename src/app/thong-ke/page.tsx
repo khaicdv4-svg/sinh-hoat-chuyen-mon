@@ -24,8 +24,7 @@ export default async function Page() {
   );
   return (
     <div>
-      <h1 className="text-xl font-bold">Thống kê – Báo cáo</h1>
-      <p className="mb-4 mt-1 text-sm text-gray-600">Số liệu lấy trực tiếp từ các biên bản sinh hoạt chuyên môn trong năm học.</p>
+      <h1 className="mb-4 text-xl font-bold">Thống kê</h1>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stat(all.length, "Biên bản cả năm")}
         {stat(locked.length, "Đã khóa (hoàn tất)")}

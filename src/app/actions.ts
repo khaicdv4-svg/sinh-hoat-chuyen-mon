@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile, requireAdmin, requireLeader, requireMember } from "@/lib/auth";
-import type { TemplateSection } from "@/lib/types";
+import type { MeetingInfo, TemplateSection } from "@/lib/types";
 
 type Result = { ok: true; id?: string } | { ok: false; error: string };
 const fail = (e: { message: string } | string): Result => ({ ok: false, error: typeof e === "string" ? e : e.message });
@@ -364,5 +364,48 @@ export async function saveMyProfile(honorific: string, fullName: string, title: 
   const { error } = await supabase.rpc("shcm_save_my_profile", { p_honorific: honorific, p_full_name: fullName, p_title: title });
   if (error) return fail(error.message.replace(/^.*exception:\s*/i, ""));
   revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Áp dụng thông tin buổi họp mà trợ lý AI nghe được, sau khi tổ trưởng bấm đồng ý. Chỉ đổi những ô có giá trị. */
+export async function applyMeetingInfo(meetingId: string, info: MeetingInfo): Promise<Result> {
+  await requireLeader();
+  const patch: Parameters<typeof updateMeeting>[1] = {};
+  if (info.meeting_date) patch.meeting_date = info.meeting_date;
+  if (info.meeting_time) patch.meeting_time = info.meeting_time;
+  if (info.place) patch.place = info.place;
+  if (info.topic) patch.topic = info.topic;
+  if (info.ncbh_stage) patch.ncbh_stage = info.ncbh_stage;
+  if (info.secretary) patch.secretary_member_id = info.secretary.id;
+  if (Object.keys(patch).length) {
+    const r = await updateMeeting(meetingId, patch);
+    if (!r.ok) return r;
+  }
+
+  const supabase = await createClient();
+  if (info.end_time || info.vote_agree !== undefined || info.vote_total !== undefined) {
+    const { data: m } = await supabase.from("shcm_meetings").select("end_time, vote_agree, vote_total, vote_other").eq("id", meetingId).maybeSingle();
+    if (!m) return fail("Không tìm thấy biên bản.");
+    const r = await saveMinutes(meetingId, {
+      end_time: info.end_time ?? m.end_time, vote_agree: info.vote_agree ?? m.vote_agree,
+      vote_total: info.vote_total ?? m.vote_total, vote_other: m.vote_other,
+    });
+    if (!r.ok) return r;
+  }
+
+  if (info.absent?.length) {
+    const [{ data: roster }, { data: att }] = await Promise.all([
+      supabase.from("shcm_members").select("id, active"),
+      supabase.from("shcm_attendance").select("member_id, present, reason").eq("meeting_id", meetingId),
+    ]);
+    const r = await saveAttendance(meetingId, (roster ?? []).filter((m) => m.active !== false).map((m) => {
+      const away = info.absent!.find((a) => a.member_id === m.id);
+      const old = (att ?? []).find((a) => a.member_id === m.id);
+      return away
+        ? { member_id: m.id, present: false, reason: away.reason ?? old?.reason ?? null }
+        : { member_id: m.id, present: old ? old.present : true, reason: old?.reason ?? null };
+    }));
+    if (!r.ok) return r;
+  }
   return { ok: true };
 }

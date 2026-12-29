@@ -28,8 +28,8 @@ export default function ScheduleCard({ m, leader, isNext }: { m: Meeting; leader
     start(async () => {
       const r = await setMeetingFormat(m.id, { format, place, platform, link, notify });
       if (!r.ok) { setMsg(r.error); return; }
-      const parts: string[] = ["Đã lưu hình thức họp."];
-      if (notify) parts.push(r.sent ? `Đã gửi thông báo cho ${r.sent} thành viên trong ứng dụng${r.emailed ? ` và ${r.emailed} thư điện tử` : ""}.` : "Chưa có thành viên nào để gửi thông báo.");
+      const parts: string[] = ["Đã lưu."];
+      if (notify) parts.push(r.sent ? `Đã báo ${r.sent} người${r.emailed ? `, gửi ${r.emailed} thư điện tử` : ""}.` : "Chưa có ai để báo.");
       if (r.note) parts.push(r.note);
       setOk(parts.join(" "));
       setOpen(false);
@@ -59,16 +59,16 @@ export default function ScheduleCard({ m, leader, isNext }: { m: Meeting; leader
               <span className={`pill ${m.format === "truc_tuyen" ? "bg-[var(--tint-purple)] text-[#5b3bb4]" : "bg-[var(--tint-green)] text-[#14653f]"}`}>
                 {m.format === "truc_tuyen" ? "💻" : "🏢"} {FORMAT_LABELS[m.format]}
               </span>
-            ) : <span className="pill whitespace-nowrap bg-[var(--tint-orange)] text-[#9a5a0a]">Chưa chọn hình thức</span>}
+            ) : null}
             {m.format === "truc_tiep" && m.place && <span className="text-gray-600">Tại {m.place}</span>}
             {m.format === "truc_tuyen" && m.online_link && (
               <a href={m.online_link} target="_blank" rel="noreferrer" className="font-semibold text-[var(--brand)] underline">Vào phòng họp{m.online_platform ? ` (${m.online_platform})` : ""}</a>
             )}
           </div>
-          {m.format_notified_at && <p className="mt-1 text-xs text-gray-500">Đã thông báo cho thành viên lúc {fmtDateTime(m.format_notified_at)}</p>}
+          
         </div>
         {leader && !locked && (
-          <button type="button" className="btn btn-sm btn-accent col-span-2 w-full justify-center sm:col-span-1 sm:w-auto" onClick={() => setOpen(!open)}>{open ? "Đóng" : m.format ? "Đổi hình thức" : "Chọn hình thức họp"}</button>
+          <button type="button" className="btn btn-sm col-span-2 justify-self-end sm:col-span-1" onClick={() => setOpen(!open)}>{open ? "Đóng" : m.format ? "Đổi hình thức" : "Chọn hình thức"}</button>
         )}
       </div>
 
@@ -101,10 +101,10 @@ export default function ScheduleCard({ m, leader, isNext }: { m: Meeting; leader
           )}
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
-            Gửi thông báo cho các thành viên trong tổ{m.format_notified_at ? " (đã gửi một lần, lần này là bản cập nhật)" : ""}
+            Báo cho cả tổ{m.format_notified_at ? ` (đã báo ${fmtDateTime(m.format_notified_at)})` : ""}
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="btn btn-primary" disabled={pending} onClick={save}>{pending ? "Đang lưu…" : notify ? "Lưu và gửi thông báo" : "Lưu"}</button>
+            <button type="button" className="btn btn-primary" disabled={pending} onClick={save}>{pending ? "Đang lưu…" : notify ? "Lưu và báo cả tổ" : "Lưu"}</button>
             {msg && <span className="text-sm text-red-700">{msg}</span>}
           </div>
         </div>

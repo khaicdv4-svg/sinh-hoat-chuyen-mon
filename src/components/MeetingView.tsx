@@ -6,7 +6,7 @@ import SectionCard from "@/components/SectionCard";
 import ExportBar from "@/components/ExportBar";
 import AiAssistant from "@/components/AiAssistant";
 import OpinionPanel from "@/components/OpinionPanel";
-import { isOpinionPart, isVotePart, PART_OPINION_LABEL } from "@/lib/markers";
+import { isOpinionPart, isVotePart } from "@/lib/markers";
 
 export type MeetingViewProps = {
   id: string; meeting: Meeting; sections: Section[]; entries: Entry[]; files: FileRow[]; urls: Record<string, string>;
@@ -15,6 +15,12 @@ export type MeetingViewProps = {
   proposals: number; pendingOpinions: number;
   models: { id: string; label: string }[] | null; defaultModelId: string;
 };
+
+/** Tên ngắn của năm mục lớn để thanh chọn mục vừa màn hình điện thoại. */
+const SHORT_PARTS: [RegExp, string][] = [
+  [/^I\. ĐÁNH GIÁ/i, "I. Đánh giá"], [/^II\. SINH HOẠT CHUYÊN MÔN/i, "II. Chuyên môn"], [/^III\. SINH HOẠT VĂN BẢN/i, "III. Văn bản"],
+  [/^IV\. VẬN DỤNG/i, "IV. Vận dụng"], [/^V\. BIỂU QUYẾT/i, "V. Kết luận"],
+];
 
 /** Giao diện một biên bản. Tách khỏi trang để dùng chung và kiểm thử được. */
 export default function MeetingView({
@@ -29,7 +35,8 @@ export default function MeetingView({
     .map(({ g, gi }) => {
       const label = partLabel(g.part, meeting.week_from, meeting.week_to);
       const m = label.match(/^([IVXLC]+|[A-Z])\.\s*(.*)$/);
-      return { id: `phan-${gi}`, label, short: m ? `${m[1]}. ${m[2].split(/\s+/).slice(0, 3).join(" ").toLowerCase().replace(/^./, (c) => c.toUpperCase())}…` : label };
+      const known = SHORT_PARTS.find(([re]) => re.test(label))?.[1];
+      return { id: `phan-${gi}`, label, short: known ? known : m ? `${m[1]}. ${m[2].split(/\s+/).slice(0, 3).join(" ").toLowerCase().replace(/^./, (c) => c.toUpperCase())}…` : label };
     });
 
   // Mục lớn I–IV còn thành viên có mặt chưa gửi ý kiến (nhắc tổ trưởng trước khi xuất)
@@ -42,9 +49,9 @@ export default function MeetingView({
   }).filter((x) => x.n > 0);
 
   return (
-    <div>
+    <div className={models ? "pb-14" : undefined}>
       <Link href="/" className="text-sm text-gray-500 hover:underline">
-        ← Danh sách biên bản
+        ← Biên bản
       </Link>
       <MeetingHeader
         meeting={meeting}
@@ -64,10 +71,10 @@ export default function MeetingView({
           {navParts.map((n) => <a key={n.id} href={`#${n.id}`} title={n.label}>{n.short}</a>)}
         </nav>
       )}
-      <div className="mt-5 grid gap-6">
+      <div className="mt-4 grid gap-6">
         {groups.map((g, gi) => (
           <div key={gi} id={g.part ? `phan-${gi}` : undefined} className="part-anchor grid gap-3">
-            {g.part && <h2 className="section-title justify-self-start uppercase tracking-wide">{partLabel(g.part, meeting.week_from, meeting.week_to)}</h2>}
+            {g.part && <h2 className="section-title">{partLabel(g.part, meeting.week_from, meeting.week_to)}</h2>}
             {g.items.map(({ s, no }) => (
               <SectionCard
                 key={s.id}
@@ -90,7 +97,7 @@ export default function MeetingView({
               const ids = new Set(g.items.map(({ s }) => s.id));
               const target = [...g.items].reverse().find(({ s }) => s.allow_opinions)?.s ?? g.items[g.items.length - 1]?.s;
               return (
-                <OpinionPanel boxed title={`${PART_OPINION_LABEL} (mục ${g.part!.trim().split(".")[0]})`}
+                <OpinionPanel boxed title="Ý kiến thành viên"
                   targetSectionId={target?.id ?? null} canTarget={!!target?.allow_opinions}
                   entries={entries.filter((e) => ids.has(e.section_id) && e.kind === "y_kien")}
                   members={members} myMember={myMember} me={me} secretary={secretary} locked={locked}
@@ -99,8 +106,7 @@ export default function MeetingView({
                     const spoke = new Set(entries.filter((e) => ids.has(e.section_id) && e.kind === "y_kien" && ["accepted", "pending", "merged"].includes(e.status)).map((e) => e.speaker_id));
                     const missing = members.filter((mb) => mb.active && !absent.has(mb.id) && !spoke.has(mb.id));
                     return { meetingId: id, part: g.part!, modelId: defaultModelId, missing, skip: meeting.chair_member_id ? [meeting.chair_member_id] : [] };
-                  })() : null}
-                  emptyNote={leader ? "Chưa có ý kiến của thành viên. Khi hoàn chỉnh biên bản sẽ ghi: “Các thành viên thống nhất, không có ý kiến bổ sung.”" : undefined} />
+                  })() : null} />
               );
             })()}
           </div>

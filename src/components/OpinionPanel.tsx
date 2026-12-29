@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import type { Entry, Member, Profile } from "@/lib/types";
 import { addOpinion, decideOpinion, deleteEntry, updateEntry } from "@/app/actions";
 import { fmtDateTime, memberName } from "@/lib/format";
+import Composer from "@/components/Composer";
 
 type EntryX = Entry & { author?: { full_name: string | null; email?: string } | null };
 
@@ -20,25 +21,21 @@ function who(p?: { full_name: string | null; email?: string } | null) {
 export type FillInfo = { meetingId: string; part: string; modelId: string; missing: Member[]; skip: string[] };
 
 export default function OpinionPanel({
-  title, targetSectionId, canTarget, entries, members, myMember, me, secretary, locked, boxed = false, emptyNote, fill,
+  title, targetSectionId, canTarget, entries, members, myMember, me, secretary, locked, boxed = false, fill,
 }: {
   title: string; targetSectionId: string | null; canTarget: boolean; entries: EntryX[]; members: Member[]; myMember: Member | null;
-  me: Profile; secretary: boolean; locked: boolean; boxed?: boolean; emptyNote?: string; fill?: FillInfo | null;
+  me: Profile; secretary: boolean; locked: boolean; boxed?: boolean; fill?: FillInfo | null;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
-  const [otext, setOtext] = useState("");
-  const [oSpeaker, setOSpeaker] = useState(myMember?.id ?? "");
-  const [oAi, setOAi] = useState(false);
-  const [aiBusy, setAiBusy] = useState(false);
+  const [writing, setWriting] = useState(false);
   const [fillOpen, setFillOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [fillNote, setFillNote] = useState("");
   const [fillBusy, setFillBusy] = useState(false);
-  const [fillMsg, setFillMsg] = useState("");
 
   const leader = me.role === "to_truong";
   const recorder = leader || secretary;
@@ -49,7 +46,6 @@ export default function OpinionPanel({
   const opPending = entries.filter((e) => e.kind === "y_kien" && e.status === "pending");
   const opDismissed = entries.filter((e) => e.kind === "y_kien" && e.status === "dismissed");
   const memberById = (id: string | null) => members.find((m) => m.id === id) ?? null;
-  const activeMembers = members.filter((m) => m.active);
 
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>, after?: () => void) =>
     start(async () => {
@@ -58,30 +54,15 @@ export default function OpinionPanel({
       else { setMsg(""); after?.(); router.refresh(); }
     });
 
-  async function aiPolish() {
-    if (!otext.trim()) return;
-    setAiBusy(true); setMsg("");
-    try {
-      const sp = recorder ? oSpeaker || null : myMember?.id ?? null;
-      const res = await fetch("/api/ai/opinion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sectionId: targetSectionId, text: otext, speakerId: sp }) });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error || "AI chưa trả lời được.");
-      setOtext(j.text); setOAi(true);
-    } catch (e) { setMsg((e as Error).message); }
-    setAiBusy(false);
-  }
-
-  const aiPending = opPending.filter((e) => e.source === "ai_summary");
-
   function openFill() {
     if (!fill) return;
     setPicked(fill.missing.filter((m) => !fill.skip.includes(m.id)).map((m) => m.id));
-    setFillMsg(""); setFillOpen(!fillOpen);
+    setFillOpen(!fillOpen);
   }
 
   async function runFill() {
     if (!fill || !picked.length) return;
-    setFillBusy(true); setFillMsg(""); setMsg("");
+    setFillBusy(true); setMsg("");
     try {
       const res = await fetch("/api/ai/opinions-fill", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -90,186 +71,114 @@ export default function OpinionPanel({
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || "AI chưa viết được.");
       setFillOpen(false); setFillNote("");
-      setFillMsg(`AI đã viết ${j.added} ý kiến (khung vàng). Thầy đọc, sửa nếu cần rồi bấm “Ghi nhận ý kiến”.`);
       router.refresh();
     } catch (e) { setMsg((e as Error).message); }
     setFillBusy(false);
   }
 
-  const showFill = !!fill && leader && !locked;
+  const toFill = fill ? fill.missing.filter((m) => !fill.skip.includes(m.id)).length : 0; // không tính người chủ trì
+  const showFill = toFill > 0 && leader && !locked;
   if (!(opAccepted.length || opPending.length || opDismissed.length || canOpinion || showFill)) return null;
 
+  const name = (e: EntryX) => { const sp = memberById(e.speaker_id); return sp ? memberName(sp) : who(e.author); };
+  const editBox = (e: EntryX) => (
+    <div key={e.id} className="grid gap-2">
+      <textarea className="input" rows={3} aria-label="Sửa ý kiến" value={editText} onChange={(x) => setEditText(x.target.value)} />
+      <div className="flex gap-2">
+        <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => run(() => updateEntry(e.id, editText), () => setEditing(null))}>Lưu</button>
+        <button className="btn btn-sm" onClick={() => setEditing(null)}>Hủy</button>
+      </div>
+    </div>
+  );
+  const tools = (e: EntryX, back = false) => (
+    <span className="entry-tools">
+      {back && leader && <button type="button" aria-label="Trả về chờ xử lý" title="Trả về chờ xử lý" disabled={pending} onClick={() => run(() => decideOpinion(e.id, "pending"))}>↩</button>}
+      <button type="button" aria-label="Sửa ý kiến" title="Sửa" onClick={() => { setEditing(e.id); setEditText(e.body); }}>✏️</button>
+      <button type="button" aria-label="Xóa ý kiến" title="Xóa" disabled={pending} onClick={() => confirm("Xóa ý kiến này?") && run(() => deleteEntry(e.id))}>🗑</button>
+    </span>
+  );
+
   return (
-    <div className={boxed ? "card border-l-4 !border-l-amber-400 p-4" : "mt-4 border-t border-dashed border-[var(--line)] pt-3"}>
-      <p className={boxed ? "font-semibold" : "text-sm font-semibold text-gray-700"}>{title}</p>
-      {boxed && !opAccepted.length && !opPending.length && emptyNote && <p className="mt-1 text-sm text-red-600">{emptyNote}</p>}
-      {showFill && (
-        <div className="mt-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="btn btn-sm" disabled={fillBusy} onClick={openFill}>
-              🤖 AI viết ý kiến thay thành viên chưa gửi{fill!.missing.length ? ` (${fill!.missing.length})` : ""}
-            </button>
-            {aiPending.length > 1 && (
-              <button type="button" className="btn btn-sm" disabled={pending}
-                onClick={() => run(async () => {
-                  for (const e of aiPending) { const r = await decideOpinion(e.id, "accepted"); if (!r.ok) return r; }
-                  return { ok: true };
-                })}>
-                Ghi nhận cả {aiPending.length} ý kiến AI viết
-              </button>
-            )}
-          </div>
-          {fillOpen && (
-            <div className="well mt-2 grid gap-2 p-3 text-sm">
-              {fill!.missing.length === 0 ? (
-                <p className="text-gray-600">Mọi thành viên có mặt đều đã có ý kiến ở mục này.</p>
-              ) : (
-                <>
-                  <p className="text-gray-600">Chọn người cần viết thay (người vắng họp không có trong danh sách). AI viết theo đúng bước nghiên cứu bài học, kế hoạch bài dạy và kỹ năng viết biên bản đã lưu ở Cài đặt AI.</p>
-                  <div className="grid gap-1 sm:grid-cols-2">
-                    {fill!.missing.map((m) => (
-                      <label key={m.id} className="flex items-center gap-2">
-                        <input type="checkbox" checked={picked.includes(m.id)}
-                          onChange={(e) => setPicked(e.target.checked ? [...picked, m.id] : picked.filter((x) => x !== m.id))} />
-                        {memberName(m)}{m.title ? <span className="text-xs text-gray-500"> · {m.title}</span> : null}
-                      </label>
-                    ))}
-                  </div>
-                  <textarea className="input" rows={2} value={fillNote} onChange={(e) => setFillNote(e.target.value)}
-                    placeholder="Dặn thêm AI (không bắt buộc). Ví dụ: Cô Thu nêu học sinh lớp 4/5 còn lúng túng khi làm thí nghiệm." />
-                  <div className="flex gap-2">
-                    <button type="button" className="btn btn-primary btn-sm" disabled={fillBusy || !picked.length} onClick={runFill}>
-                      {fillBusy ? "AI đang viết…" : `Viết ${picked.length} ý kiến`}
-                    </button>
-                    <button type="button" className="btn btn-sm" onClick={() => setFillOpen(false)}>Hủy</button>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-          {fillMsg && <p className="mt-1 text-sm text-green-700">{fillMsg}</p>}
-        </div>
-      )}
-      <div className="mt-2 grid gap-2">
-        {opAccepted.map((e) => {
-          const sp = memberById(e.speaker_id);
-          return (
-            <div key={e.id} className="well p-3 text-sm">
-              {editing === e.id ? (
-                <>
-                  <textarea className="input" rows={3} value={editText} onChange={(x) => setEditText(x.target.value)} />
-                  <div className="mt-2 flex gap-2">
-                    <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => run(() => updateEntry(e.id, editText), () => setEditing(null))}>Lưu</button>
-                    <button className="btn btn-sm" onClick={() => setEditing(null)}>Hủy</button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p className="whitespace-pre-wrap">{sp ? <b>{memberName(sp)}: </b> : <b>{who(e.author)}: </b>}{e.body}</p>
-                  <p className="mt-1 text-xs text-gray-500">
-                    Ghi nhận trong biên bản · {fmtDateTime(e.created_at)}
-                    {e.source === "ai_assisted" && <span className="badge badge-ai ml-2">có AI hỗ trợ soạn</span>}
-                    {!locked && recorder && (
-                      <>
-                        <button className="ml-3 underline" onClick={() => { setEditing(e.id); setEditText(e.body); }}>Sửa</button>
-                        <button className="ml-2 underline" disabled={pending} onClick={() => confirm("Xóa ý kiến này?") && run(() => deleteEntry(e.id))}>Xóa</button>
-                      </>
-                    )}
-                    {leader && !locked && (
-                      <button className="ml-2 underline" disabled={pending} onClick={() => run(() => decideOpinion(e.id, "pending"))}>Trả về chờ xử lý</button>
-                    )}
-                  </p>
-                </>
-              )}
-            </div>
-          );
-        })}
-
-        {opPending.map((e) => {
-          const sp = memberById(e.speaker_id);
-          const mine = e.author_id === me.id;
-          return (
-            <div key={e.id} className="flex flex-wrap items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
-              <div className="min-w-0 flex-1">
-                {editing === e.id ? (
-                  <>
-                    <textarea className="input" rows={3} value={editText} onChange={(x) => setEditText(x.target.value)} />
-                    <div className="mt-2 flex gap-2">
-                      <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => run(() => updateEntry(e.id, editText), () => setEditing(null))}>Lưu</button>
-                      <button className="btn btn-sm" onClick={() => setEditing(null)}>Hủy</button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <p className="whitespace-pre-wrap">{sp ? <b>{memberName(sp)}: </b> : <b>{who(e.author)}: </b>}{e.body}</p>
-                    <p className="mt-1 text-xs text-amber-800">
-                      {e.source === "ai_summary" ? <span className="badge badge-ai mr-2">AI viết thay, tổ trưởng đọc lại</span> : null}
-                      Chờ tổ trưởng xem · {fmtDateTime(e.created_at)}
-                      {e.source === "ai_assisted" && <span className="badge badge-ai ml-2">có AI hỗ trợ soạn</span>}
-                      {!locked && (leader || mine) && (
-                        <>
-                          <button className="ml-3 underline" onClick={() => { setEditing(e.id); setEditText(e.body); }}>Sửa</button>
-                          <button className="ml-2 underline" disabled={pending} onClick={() => confirm("Xóa ý kiến này?") && run(() => deleteEntry(e.id))}>Xóa</button>
-                        </>
-                      )}
-                    </p>
-                  </>
-                )}
-              </div>
-              {leader && !locked && editing !== e.id && (
-                <div className="flex flex-wrap gap-2">
-                  <button className="btn btn-primary btn-sm" disabled={pending} title="Đưa vào biên bản, ở phần ý kiến cuối mục" onClick={() => run(() => decideOpinion(e.id, "accepted"))}>Ghi nhận ý kiến</button>
-                  <button className="btn btn-sm" disabled={pending} title="Không đưa vào biên bản" onClick={() => run(() => decideOpinion(e.id, "dismissed"))}>Xem xét lại</button>
-                </div>
-              )}
-            </div>
-          );
-        })}
-
-        {opDismissed.map((e) => {
-          const sp = memberById(e.speaker_id);
-          return (
-            <div key={e.id} className="rounded-lg border border-dashed border-gray-300 p-3 text-sm text-gray-500">
-              <p className="whitespace-pre-wrap">{sp ? <b>{memberName(sp)}: </b> : <b>{who(e.author)}: </b>}{e.body}</p>
-              <p className="mt-1 text-xs">
-                Tổ trưởng đang xem xét lại, chưa đưa vào biên bản
-                {!locked && leader && (
-                  <button className="ml-3 underline" disabled={pending} onClick={() => run(() => decideOpinion(e.id, "pending"))}>Khôi phục</button>
-                )}
-                {!locked && (leader || e.author_id === me.id) && (
-                  <button className="ml-2 underline" disabled={pending} onClick={() => confirm("Xóa ý kiến này?") && run(() => deleteEntry(e.id))}>Xóa</button>
-                )}
-              </p>
-            </div>
-          );
-        })}
+    <div className={boxed ? "card border-l-4 !border-l-amber-400 p-4" : "mt-3 border-t border-dashed border-[var(--line)] pt-3"}>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="min-w-0 flex-1 basis-40 font-semibold">💬 {title}</p>
+        {showFill && (
+          <button type="button" className="btn btn-sm" disabled={fillBusy} aria-expanded={fillOpen} onClick={openFill}>✨ Viết thay {toFill} người</button>
+        )}
+        {canOpinion && !writing && <button type="button" className="btn btn-sm btn-accent" onClick={() => setWriting(true)}>+ Góp ý</button>}
       </div>
 
-      {canOpinion && (
-        <div className="mt-3">
-          {recorder && (
-            <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-gray-600">
-              Người phát biểu:
-              <select className="input !w-auto max-w-full !py-1 text-sm" value={oSpeaker} onChange={(e) => setOSpeaker(e.target.value)}>
-                <option value="">Không ghi tên</option>
-                {activeMembers.map((m) => <option key={m.id} value={m.id}>{memberName(m)}</option>)}
-              </select>
-            </div>
-          )}
-          <textarea className="input" rows={3} maxLength={8000} value={otext}
-            placeholder={recorder && oSpeaker && oSpeaker !== myMember?.id ? `Ghi lại ý kiến của ${memberName(memberById(oSpeaker))}…` : "Nêu ý kiến của bạn về mục này…"}
-            onChange={(e) => { setOtext(e.target.value); if (!e.target.value.trim()) setOAi(false); }} />
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <button className="btn btn-primary btn-sm" disabled={pending || !otext.trim()}
-              onClick={() => run(() => addOpinion(targetSectionId!, otext, oAi ? "ai_assisted" : "manual", recorder ? oSpeaker || null : myMember?.id ?? null, recorder), () => { setOtext(""); setOAi(false); })}>
-              {recorder ? "Ghi vào biên bản" : "Gửi ý kiến"}
+      {showFill && fillOpen && (
+        <div className="well mt-2 grid gap-2 p-3 text-sm">
+          <div className="grid gap-1 sm:grid-cols-2">
+            {fill!.missing.map((m) => (
+              <label key={m.id} className="flex items-center gap-2 py-0.5">
+                <input type="checkbox" checked={picked.includes(m.id)}
+                  onChange={(e) => setPicked(e.target.checked ? [...picked, m.id] : picked.filter((x) => x !== m.id))} />
+                {memberName(m)}
+              </label>
+            ))}
+          </div>
+          <input className="input" value={fillNote} onChange={(e) => setFillNote(e.target.value)} placeholder="Dặn thêm AI (có thể bỏ trống)" />
+          <div className="flex gap-2">
+            <button type="button" className="btn btn-primary btn-sm" disabled={fillBusy || !picked.length} onClick={runFill}>
+              {fillBusy ? "AI đang viết…" : `✨ Viết ${picked.length} ý kiến`}
             </button>
-            <button className="btn btn-sm" disabled={!otext.trim() || aiBusy} onClick={aiPolish}>
-              {aiBusy ? "AI đang soạn…" : "AI hỗ trợ ý kiến hoàn chỉnh"}
-            </button>
-            {!recorder && <span className="text-xs text-gray-400">Ý kiến gửi lên sẽ chờ tổ trưởng xem và quyết định.</span>}
+            <button type="button" className="btn btn-sm" onClick={() => setFillOpen(false)}>Hủy</button>
           </div>
         </div>
+      )}
+
+      <div className="mt-2 grid gap-2">
+        {opAccepted.map((e) => editing === e.id ? editBox(e) : (
+          <div key={e.id} className="entry" title={fmtDateTime(e.created_at)}>
+            <p className="min-w-0 flex-1 whitespace-pre-wrap break-words"><b>{name(e)}: </b>{e.body}</p>
+            {!locked && recorder && tools(e, true)}
+          </div>
+        ))}
+
+        {opPending.map((e) => editing === e.id ? editBox(e) : (
+          <div key={e.id} className="pending" title={fmtDateTime(e.created_at)}>
+            <div className="entry">
+              <p className="min-w-0 flex-1 whitespace-pre-wrap break-words"><b>{name(e)}: </b>{e.body}</p>
+              {!locked && (leader || e.author_id === me.id) && tools(e)}
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              {leader && !locked ? (
+                <>
+                  <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={() => run(() => decideOpinion(e.id, "accepted"))}>Nhận</button>
+                  <button type="button" className="btn btn-sm" disabled={pending} onClick={() => run(() => decideOpinion(e.id, "dismissed"))}>Để lại</button>
+                </>
+              ) : <span className="badge badge-warn">Chờ tổ trưởng</span>}
+              {e.source === "ai_summary" && <span className="badge badge-ai ml-auto">AI viết thay</span>}
+            </div>
+          </div>
+        ))}
+
+        {opDismissed.length > 0 && (
+          <details className="text-sm text-gray-500">
+            <summary className="cursor-pointer">Không đưa vào biên bản ({opDismissed.length})</summary>
+            {opDismissed.map((e) => (
+              <div key={e.id} className="entry mt-2">
+                <p className="min-w-0 flex-1 whitespace-pre-wrap break-words"><b>{name(e)}: </b>{e.body}</p>
+                {!locked && (leader || e.author_id === me.id) && (
+                  <span className="entry-tools">
+                    {leader && <button type="button" aria-label="Khôi phục" title="Khôi phục" disabled={pending} onClick={() => run(() => decideOpinion(e.id, "pending"))}>↩</button>}
+                    <button type="button" aria-label="Xóa ý kiến" title="Xóa" disabled={pending} onClick={() => confirm("Xóa ý kiến này?") && run(() => deleteEntry(e.id))}>🗑</button>
+                  </span>
+                )}
+              </div>
+            ))}
+          </details>
+        )}
+      </div>
+
+      {canOpinion && writing && (
+        <Composer
+          sectionId={targetSectionId!} members={members} myMember={myMember} recorder={recorder} defaultSpeaker={myMember?.id ?? ""}
+          placeholder="Ý kiến…" submitLabel={recorder ? "Lưu" : "Gửi"}
+          onSubmit={(t, src, sp) => addOpinion(targetSectionId!, t, src, sp, recorder)} onClose={() => setWriting(false)}
+        />
       )}
       {msg && <p className="mt-2 text-sm text-red-700">{msg}</p>}
     </div>

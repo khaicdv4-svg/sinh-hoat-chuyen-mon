@@ -6,11 +6,12 @@ import {
   acceptProposal, addEntry, decideOpinion, deleteEntry, deleteFile, deleteSection, renameSection, setAssignee, updateEntry,
 } from "@/app/actions";
 import { createClient } from "@/lib/supabase/client";
-import { AI_ACTION_LABELS, BUCKET, EDITORS_LABELS, MAX_FILE_BYTES } from "@/lib/constants";
-import { fmtDateTime, fmtSize, memberName, safeFileName } from "@/lib/format";
-import { hasMarks } from "@/lib/markers";
+import { AI_ACTION_LABELS, BUCKET, MAX_FILE_BYTES } from "@/lib/constants";
+import { fmtDateTime, memberName, safeFileName } from "@/lib/format";
 import MarkedText from "@/components/MarkedText";
 import OpinionPanel from "@/components/OpinionPanel";
+import Menu from "@/components/Menu";
+import Composer from "@/components/Composer";
 
 type EntryX = Entry & { author?: { full_name: string | null; email?: string } | null };
 type FileX = FileRow & { uploader?: { full_name: string | null; email?: string } | null };
@@ -39,10 +40,10 @@ export default function SectionCard({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [text, setText] = useState("");
   const [msg, setMsg] = useState("");
   const [aiBusy, setAiBusy] = useState("");
-  const [usedAi, setUsedAi] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [assigning, setAssigning] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const [editSpeaker, setEditSpeaker] = useState("");
@@ -54,8 +55,6 @@ export default function SectionCard({
 
   const leader = me.role === "to_truong";
   const recorder = leader || secretary; // được ghi thay người khác
-  const defaultSpeaker = section.entry_editors === "leader" ? "" : myMember?.id ?? "";
-  const [speaker, setSpeaker] = useState(defaultSpeaker);
 
   const canEntry = !locked && allowed(section.entry_editors, me, section.assignee_id, secretary);
   const canFile = !locked && section.files_mode !== "none" && allowed(section.file_editors, me, section.assignee_id, secretary);
@@ -77,20 +76,6 @@ export default function SectionCard({
       if (!r.ok) setMsg(r.error ?? "Có lỗi.");
       else { setMsg(""); after?.(); refresh(); }
     });
-
-  async function aiPolish() {
-    const src = text;
-    if (!src.trim()) return;
-    setAiBusy("opinion"); setMsg("");
-    try {
-      const sp = recorder ? speaker || null : myMember?.id ?? null;
-      const res = await fetch("/api/ai/opinion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sectionId: section.id, text: src, speakerId: sp }) });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error || "AI chưa trả lời được.");
-      setText(j.text); setUsedAi(true);
-    } catch (e) { setMsg((e as Error).message); }
-    setAiBusy("");
-  }
 
   async function aiSection() {
     setAiBusy("section"); setMsg("");
@@ -168,132 +153,118 @@ export default function SectionCard({
     </select>
   );
 
+  const aiTask = section.ai_action !== "none" ? AI_ACTION_LABELS[section.ai_action] : undefined;
+  const busyText = { section: "AI đang tổng hợp…", write: "AI đang viết…", import: "AI đang đọc tệp…" }[aiBusy];
+
   return (
     <section className="card p-4">
-      <div className="flex flex-wrap items-start gap-2">
-        <div className="min-w-0 flex-1">
-          {renaming ? (
-            <div className="flex flex-wrap gap-2">
-              <input className="input !w-auto min-w-0 flex-1 sm:min-w-72" value={title} onChange={(e) => setTitle(e.target.value)} />
-              <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => run(() => renameSection(section.id, title, section.hint), () => setRenaming(false))}>Lưu</button>
-              <button className="btn btn-sm" onClick={() => { setRenaming(false); setTitle(section.title); }}>Hủy</button>
-            </div>
-          ) : (
-            <h3 className="font-semibold">
-              {no ? `${no}. ` : ""}{section.title}
-              {leader && !locked && <button className="ml-2 text-xs font-normal text-gray-400 underline" onClick={() => setRenaming(true)}>đổi tên</button>}
-            </h3>
-          )}
-          {section.hint && <p className="text-sm text-gray-500">{section.hint}</p>}
-          <p className="mt-1 text-xs text-gray-400">
-            Ghi nội dung: {EDITORS_LABELS[section.entry_editors]}{section.entry_editors !== "all" ? ", thư ký" : ""}
-            {section.files_mode !== "none" ? ` · Tải tệp: ${EDITORS_LABELS[section.file_editors]}` : ""}
-            {needsAssignee ? ` · Phụ trách: ${assignee ? who(assignee) : "chưa phân công"}` : ""}
-          </p>
-        </div>
-        {leader && !locked && (
-          <div className="flex items-center gap-2">
-            {needsAssignee && (
-              <select className="input !w-auto max-w-full !py-1 text-sm" value={section.assignee_id ?? ""} disabled={pending}
-                onChange={(e) => run(() => setAssignee(section.id, e.target.value || null))}>
-                <option value="">Chưa phân công</option>
-                {profiles.filter((m) => m.role === "giao_vien" || m.role === "to_truong").map((m) => <option key={m.id} value={m.id}>{m.full_name || m.email}</option>)}
-              </select>
-            )}
-            {!PROTECTED.includes(section.key) && (
-              <button className="btn btn-sm btn-danger" onClick={() => confirm("Xóa đề mục này cùng nội dung bên trong?") && run(() => deleteSection(section.id))}>Xóa mục</button>
-            )}
+      <div className="flex items-start gap-2">
+        {renaming ? (
+          <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+            <input className="input !w-auto min-w-0 flex-1" aria-label="Tên mục" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => run(() => renameSection(section.id, title, section.hint), () => setRenaming(false))}>Lưu</button>
+            <button className="btn btn-sm" onClick={() => { setRenaming(false); setTitle(section.title); }}>Hủy</button>
           </div>
+        ) : (
+          <h3 className="min-w-0 flex-1 font-semibold leading-snug">
+            {no ? `${no}. ` : ""}{section.title}
+            {needsAssignee && assignee && <span className="ml-2 text-sm font-normal text-gray-500">{who(assignee)}</span>}
+          </h3>
+        )}
+        {canEntry && !writing && !renaming && <button type="button" className="btn btn-sm shrink-0" onClick={() => setWriting(true)}>+ Ghi</button>}
+        {(canFile || (leader && !locked)) && !renaming && (
+          <Menu label={`Việc khác ở mục ${section.title}`}>
+            {leader && !locked && <button type="button" disabled={!!aiBusy} onClick={() => setWriteOpen(true)}>✨ AI viết mục này</button>}
+            {leader && !locked && aiTask && <button type="button" disabled={!!aiBusy} onClick={aiSection}>✨ {aiTask}</button>}
+            {canFile && <button type="button" disabled={uploading} onClick={() => fileInput.current?.click()}>📎 Đính kèm tệp, ảnh</button>}
+            {leader && !locked && <button type="button" disabled={!!aiBusy} onClick={() => importIn.current?.click()}>📄 Nhập từ Word, PDF</button>}
+            {leader && !locked && needsAssignee && <button type="button" onClick={() => setAssigning(true)}>👤 Phân công</button>}
+            {leader && !locked && <button type="button" onClick={() => setRenaming(true)}>✏️ Đổi tên</button>}
+            {leader && !locked && !PROTECTED.includes(section.key) && (
+              <button type="button" className="text-red-700" onClick={() => confirm("Xóa đề mục này cùng nội dung bên trong?") && run(() => deleteSection(section.id))}>🗑 Xóa mục</button>
+            )}
+          </Menu>
         )}
       </div>
+      <input ref={importIn} type="file" accept=".docx,.pdf" className="hidden" onChange={(e) => importHere(e.target.files?.[0])} />
+      <input ref={fileInput} type="file" multiple className="hidden" onChange={(e) => upload(e.target.files)}
+        accept={section.files_mode === "viewer" ? ".pdf,.docx,.doc,.pptx,image/*" : undefined} />
 
-      {section.files_mode !== "none" && (
-        <div className="mt-3">
-          <p className="text-sm font-medium text-gray-700">{section.file_label || (section.files_mode === "viewer" ? "Tệp" : "Minh chứng")}</p>
-          {files.length === 0 && <p className="text-sm text-gray-400">Chưa có tệp.</p>}
-          <div className="mt-1 grid gap-2 sm:grid-cols-2">
-            {files.map((f) => (
-              <div key={f.id} className="rounded-lg border border-[var(--line)] p-2 text-sm">
-                {isImg(f) && urls[f.id] && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={urls[f.id]} alt={f.file_name} className="mb-2 max-h-40 w-full rounded object-cover" />
-                )}
-                {isVid(f) && urls[f.id] && <video src={urls[f.id]} controls preload="metadata" className="mb-2 max-h-48 w-full rounded" />}
-                <div className="break-words font-medium">{f.file_name}</div>
-                <div className="text-xs text-gray-500">{who(f.uploader)} · {fmtDateTime(f.created_at)} {fmtSize(f.size_bytes) && `· ${fmtSize(f.size_bytes)}`}</div>
-                <div className="mt-1 flex flex-wrap gap-2">
-                  {(isPdf(f) || isDocx(f)) && <button className="btn btn-sm" onClick={() => setPreview(f)}>Xem</button>}
-                  {urls[f.id] && <a className="btn btn-sm" href={urls[f.id]} target="_blank" rel="noreferrer">Mở / tải</a>}
-                  {!locked && (leader || f.uploaded_by === me.id) && (
-                    <button className="btn btn-sm btn-danger" disabled={pending} onClick={() => confirm("Xóa tệp này?") && run(() => deleteFile(f.id, f.storage_path))}>Xóa</button>
-                  )}
+      {assigning && (
+        <select className="input mt-2 text-sm" aria-label="Người phụ trách" value={section.assignee_id ?? ""} disabled={pending}
+          onChange={(e) => run(() => setAssignee(section.id, e.target.value || null), () => setAssigning(false))}>
+          <option value="">Chưa phân công</option>
+          {profiles.filter((m) => m.role === "giao_vien" || m.role === "to_truong").map((m) => <option key={m.id} value={m.id}>{m.full_name || m.email}</option>)}
+        </select>
+      )}
+
+      {writeOpen && (
+        <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); aiWrite(); }}>
+          <input className="input min-w-0 flex-1 basis-60" autoFocus value={aiAsk} onChange={(e) => setAiAsk(e.target.value)} placeholder="Dặn thêm AI (có thể bỏ trống)" />
+          <button className="btn btn-primary btn-sm" disabled={!!aiBusy}>✨ Viết</button>
+          <button type="button" className="btn btn-sm" onClick={() => setWriteOpen(false)}>Hủy</button>
+        </form>
+      )}
+      {(busyText || uploading) && <p className="mt-2 animate-pulse text-sm font-medium text-[var(--brand)]">{busyText ?? "Đang tải tệp lên…"}</p>}
+
+      {accepted.length > 0 && (
+        <div className="mt-2 grid gap-2">
+          {accepted.map((e, i) => {
+            const sp = memberById(e.speaker_id);
+            const mine = e.author_id === me.id;
+            const canEdit = !locked && (leader || (mine && e.kind !== "y_kien"));
+            return editing === e.id ? (
+              <div key={e.id} className="grid gap-2">
+                {recorder && speakerSelect(editSpeaker, setEditSpeaker)}
+                <textarea className="input" rows={4} aria-label="Sửa nội dung" value={editText} onChange={(x) => setEditText(x.target.value)} />
+                <div className="flex gap-2">
+                  <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => run(() => updateEntry(e.id, editText, recorder ? editSpeaker : undefined), () => setEditing(null))}>Lưu</button>
+                  <button className="btn btn-sm" onClick={() => setEditing(null)}>Hủy</button>
                 </div>
               </div>
-            ))}
-          </div>
-          {canFile && (
-            <div className="mt-2">
-              <input ref={fileInput} type="file" multiple className="hidden" onChange={(e) => upload(e.target.files)}
-                accept={section.files_mode === "viewer" ? ".pdf,.docx,.doc,.pptx,image/*" : undefined} />
-              <button className="btn btn-sm" disabled={uploading} onClick={() => fileInput.current?.click()}>
-                {uploading ? "Đang tải lên…" : "+ Tải tệp lên"}
-              </button>
-              <span className="ml-2 text-xs text-gray-400">Tệp, ảnh hoặc clip ngắn, mỗi tệp tối đa 50 MB</span>
-            </div>
-          )}
+            ) : (
+              <div key={e.id} className="entry" title={`${who(e.author)}, ${fmtDateTime(e.created_at)}`}>
+                <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+                  {section.layout === "list" && <span>{i + 1}. </span>}
+                  {sp && e.kind !== "y_kien" && <b>{memberName(sp)}: </b>}
+                  <MarkedText text={e.body} />
+                  {e.kind === "y_kien" && <i className="text-gray-600"> (ý kiến bổ sung của {sp ? memberName(sp) : who(e.author)})</i>}
+                </p>
+                {canEdit && (
+                  <span className="entry-tools">
+                    {e.kind === "y_kien" && leader && <button type="button" aria-label="Trả về chờ xử lý" title="Trả về chờ xử lý" disabled={pending} onClick={() => run(() => decideOpinion(e.id, "pending"))}>↩</button>}
+                    <button type="button" aria-label="Sửa" title="Sửa" onClick={() => { setEditing(e.id); setEditText(e.body); setEditSpeaker(e.speaker_id ?? ""); }}>✏️</button>
+                    <button type="button" aria-label="Xóa" title="Xóa" disabled={pending} onClick={() => confirm("Xóa nội dung này?") && run(() => deleteEntry(e.id))}>🗑</button>
+                  </span>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
-      <div className="mt-3 grid gap-2">
-        {accepted.map((e, i) => {
-          const sp = memberById(e.speaker_id);
-          const recordedBy = sp && sp.user_id !== e.author_id ? ` · ${who(e.author)} ghi` : "";
-          const mine = e.author_id === me.id;
-          return (
-            <div key={e.id} className="well p-3 text-sm">
-              {editing === e.id ? (
-                <>
-                  {recorder && <div className="mb-2">{speakerSelect(editSpeaker, setEditSpeaker)}</div>}
-                  <textarea className="input" rows={4} value={editText} onChange={(x) => setEditText(x.target.value)} />
-                  <div className="mt-2 flex gap-2">
-                    <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => run(() => updateEntry(e.id, editText, recorder ? editSpeaker : undefined), () => setEditing(null))}>Lưu</button>
-                    <button className="btn btn-sm" onClick={() => setEditing(null)}>Hủy</button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p className="whitespace-pre-wrap">
-                    {section.layout === "list" && <span>{i + 1}. </span>}
-                    {sp && e.kind !== "y_kien" && <b>{memberName(sp)}: </b>}
-                    <MarkedText text={e.body} />
-                    {e.kind === "y_kien" && <i className="text-gray-600"> (ý kiến bổ sung của {sp ? memberName(sp) : who(e.author)})</i>}
-                  </p>
-                  <p className="mt-1 text-xs text-gray-500">
-                    {sp ? "" : `${who(e.author)} · `}{fmtDateTime(e.created_at)}{recordedBy}
-                    {e.source === "ai_assisted" && <span className="badge badge-ai ml-2">có AI hỗ trợ soạn</span>}
-                    {e.source === "ke_hoach" && <span className="badge badge-ai ml-2">theo kế hoạch năm</span>}
-                    {e.source === "van_ban_moi" && <span className="badge badge-ai ml-2">theo văn bản mới</span>}
-                    {e.source === "ai_summary" && <span className="badge badge-ai ml-2">AI tổng hợp, tổ trưởng đã nhận</span>}
-                    {e.source === "nhap_file" && <span className="badge badge-ai ml-2">nhập từ tệp</span>}
-                    {e.source === "hoan_chinh" && <span className="badge badge-ai ml-2">AI đã hoàn chỉnh</span>}
-                    {e.kind === "y_kien" && <span className="badge badge-ai ml-2">ý kiến đã bổ sung vào nội dung</span>}
-                    {e.kind === "y_kien" && leader && !locked && (
-                      <button className="ml-3 underline" disabled={pending} onClick={() => run(() => decideOpinion(e.id, "pending"))}>Trả về chờ xử lý</button>
-                    )}
-                    {!locked && (leader || (mine && e.kind !== "y_kien")) && (
-                      <>
-                        <button className="ml-3 underline" onClick={() => { setEditing(e.id); setEditText(e.body); setEditSpeaker(e.speaker_id ?? ""); }}>Sửa</button>
-                        <button className="ml-2 underline" disabled={pending} onClick={() => confirm("Xóa nội dung này?") && run(() => deleteEntry(e.id))}>Xóa</button>
-                      </>
-                    )}
-                  </p>
-                </>
+      {files.length > 0 && (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {files.map((f) => (
+            <div key={f.id} className="well p-2 text-sm" title={`${who(f.uploader)}, ${fmtDateTime(f.created_at)}`}>
+              {isImg(f) && urls[f.id] && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={urls[f.id]} alt={f.file_name} className="mb-2 max-h-40 w-full rounded object-cover" />
               )}
+              {isVid(f) && urls[f.id] && <video src={urls[f.id]} controls preload="metadata" className="mb-2 max-h-48 w-full rounded" />}
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate">📎 {f.file_name}</span>
+                {isPdf(f) || isDocx(f)
+                  ? <button type="button" className="btn btn-sm" onClick={() => setPreview(f)}>Xem</button>
+                  : urls[f.id] && <a className="btn btn-sm" href={urls[f.id]} target="_blank" rel="noreferrer">Mở</a>}
+                {!locked && (leader || f.uploaded_by === me.id) && (
+                  <button type="button" className="entry-x" aria-label={`Xóa tệp ${f.file_name}`} disabled={pending} onClick={() => confirm("Xóa tệp này?") && run(() => deleteFile(f.id, f.storage_path))}>🗑</button>
+                )}
+              </div>
             </div>
-          );
-        })}
-        {accepted.length === 0 && !canEntry && <p className="text-sm text-gray-400">Chưa có nội dung.</p>}
-      </div>
+          ))}
+        </div>
+      )}
 
       {leader && proposals.length > 0 && (
         <div className="mt-3 grid gap-2">
@@ -301,56 +272,12 @@ export default function SectionCard({
         </div>
       )}
 
-      {leader && !locked && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button className="btn btn-sm" disabled={!!aiBusy} onClick={() => setWriteOpen(!writeOpen)}>
-            {aiBusy === "write" ? "AI đang viết…" : "AI viết nội dung mục này"}
-          </button>
-          <input ref={importIn} type="file" accept=".docx,.pdf" className="hidden" onChange={(e) => importHere(e.target.files?.[0])} />
-          <button className="btn btn-sm" disabled={!!aiBusy} onClick={() => importIn.current?.click()}>
-            {aiBusy === "import" ? "AI đang đọc tệp…" : "Nhập từ tệp Word/PDF"}
-          </button>
-          <span className="text-xs text-gray-500">Kết quả hiện ở khung tím, thầy xem rồi mới nhận vào nội dung.</span>
-        </div>
-      )}
-      {leader && !locked && writeOpen && (
-        <div className="well mt-2 grid gap-2 p-3">
-          <textarea className="input" rows={3} value={aiAsk} onChange={(e) => setAiAsk(e.target.value)}
-            placeholder="Yêu cầu thêm cho AI (không bắt buộc). Ví dụ: Nêu 3 việc trọng tâm tuần này, lấy từ kế hoạch tháng 11." />
-          <div className="flex gap-2">
-            <button className="btn btn-primary btn-sm" disabled={!!aiBusy} onClick={aiWrite}>{aiBusy === "write" ? "AI đang viết…" : "Viết"}</button>
-            <button className="btn btn-sm" onClick={() => setWriteOpen(false)}>Hủy</button>
-          </div>
-          <p className="text-xs text-gray-500">AI dựa vào các nguồn đang bật ở trang Nguồn tư liệu, kỹ năng viết đã lưu và nội dung đã ghi trong buổi họp.</p>
-        </div>
-      )}
-
-      {canEntry && (
-        <div className="mt-3">
-          {recorder && (
-            <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-gray-600">
-              Người phát biểu: {speakerSelect(speaker, setSpeaker)}
-            </div>
-          )}
-          <textarea className="input" rows={3}
-            placeholder={recorder && speaker && speaker !== myMember?.id ? `Ghi lại ý kiến của ${memberName(memberById(speaker))}…` : section.entry_editors === "leader" ? "Nội dung của mục này…" : "Ghi ý kiến của bạn…"}
-            value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value.trim()) setUsedAi(false); }} maxLength={8000} />
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <button className="btn btn-primary btn-sm" disabled={pending || !text.trim()}
-              onClick={() => run(() => addEntry(section.id, text, usedAi ? "ai_assisted" : "manual", recorder ? speaker || null : myMember?.id ?? null), () => { setText(""); setUsedAi(false); })}>
-              Gửi
-            </button>
-            <button className="btn btn-sm" disabled={!text.trim() || !!aiBusy} onClick={() => aiPolish()}
-              title={text.trim() ? "" : "Viết ý kiến trước, AI mới hỗ trợ hoàn chỉnh được"}>
-              {aiBusy === "opinion" ? "AI đang soạn…" : "AI hỗ trợ ý kiến hoàn chỉnh"}
-            </button>
-            {leader && section.ai_action !== "none" && AI_ACTION_LABELS[section.ai_action] && (
-              <button className="btn btn-sm" disabled={!!aiBusy} onClick={aiSection}>
-                {aiBusy === "section" ? "AI đang tổng hợp…" : AI_ACTION_LABELS[section.ai_action]}
-              </button>
-            )}
-          </div>
-        </div>
+      {writing && canEntry && (
+        <Composer
+          sectionId={section.id} members={members} myMember={myMember} recorder={recorder} defaultSpeaker={section.entry_editors === "leader" ? "" : myMember?.id ?? ""}
+          placeholder={section.hint || "Nội dung của mục này…"} submitLabel="Lưu"
+          onSubmit={(t, src, sp) => addEntry(section.id, t, src, sp)} onClose={() => setWriting(false)}
+        />
       )}
 
       {!hideOpinions && section.allow_opinions && (
@@ -360,10 +287,11 @@ export default function SectionCard({
       {msg && <p className="mt-2 text-sm text-red-700">{msg}</p>}
 
       {preview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setPreview(null)}>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={() => setPreview(null)}>
           <div className="flex h-[88vh] w-full max-w-4xl flex-col rounded-xl bg-white" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center gap-3 border-b border-[var(--line)] px-4 py-2">
+            <div className="flex items-center gap-2 border-b border-[var(--line)] px-4 py-2">
               <b className="min-w-0 flex-1 truncate text-sm">{preview.file_name}</b>
+              {urls[preview.id] && <a className="btn btn-sm" href={urls[preview.id]} target="_blank" rel="noreferrer">Tải về</a>}
               <button className="btn btn-sm" onClick={() => setPreview(null)}>Đóng</button>
             </div>
             {isPdf(preview)
@@ -380,26 +308,25 @@ function Proposal({ entry, speaker, locked, pending, run }: {
   entry: EntryX; speaker: Member | null; locked: boolean; pending: boolean; run: Run;
 }) {
   const [body, setBody] = useState(entry.body);
-  const label =
-    entry.source === "nhap_file" ? "Nhập từ tệp" : entry.source === "ke_hoach" ? "Từ kế hoạch năm" : entry.source === "van_ban_moi" ? "Từ văn bản mới" : "Đề xuất của AI";
+  const [edit, setEdit] = useState(false);
+  const from = entry.source === "nhap_file" ? "Từ tệp" : entry.source === "ke_hoach" ? "Từ kế hoạch năm" : entry.source === "van_ban_moi" ? "Từ văn bản mới" : "AI soạn";
   return (
-    <div className="rounded-lg border border-dashed border-violet-300 bg-violet-50 p-3 text-sm">
-      <p className="mb-1 text-xs font-medium text-violet-800">
-        {label}{speaker ? ` · ${memberName(speaker)}` : ""} — chỉ tổ trưởng thấy, chưa vào biên bản
-      </p>
-      {hasMarks(body) && (
-        <div className="mb-2 whitespace-pre-wrap rounded border border-red-200 bg-white p-2">
-          <p className="mb-1 text-xs font-semibold text-red-700">Chữ đỏ là chỗ còn thiếu thông tin, thầy bổ sung rồi xóa ghi chú (hoặc để nút “Hoàn chỉnh biên bản” xử lý):</p>
-          <MarkedText text={body} />
-        </div>
+    <div className="proposal">
+      {edit ? (
+        <textarea className="input" aria-label="Sửa đề xuất" rows={Math.min(12, Math.max(3, body.split("\n").length + 1))} value={body} onChange={(e) => setBody(e.target.value)} />
+      ) : (
+        <p className="whitespace-pre-wrap break-words">{speaker && <b>{memberName(speaker)}: </b>}<MarkedText text={body} /></p>
       )}
-      <textarea className="input" rows={Math.min(12, Math.max(3, body.split("\n").length + 1))} value={body} onChange={(e) => setBody(e.target.value)} disabled={locked} />
-      {!locked && (
-        <div className="mt-2 flex gap-2">
-          <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => run(() => acceptProposal(entry.id, body))}>Nhận vào biên bản</button>
-          <button className="btn btn-sm" disabled={pending} onClick={() => run(() => deleteEntry(entry.id))}>Bỏ</button>
-        </div>
-      )}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {!locked && (
+          <>
+            <button type="button" className="btn btn-primary btn-sm" disabled={pending || !body.trim()} onClick={() => run(() => acceptProposal(entry.id, body))}>Nhận</button>
+            {!edit && <button type="button" className="btn btn-sm" onClick={() => setEdit(true)}>Sửa</button>}
+            <button type="button" className="btn btn-sm" disabled={pending} onClick={() => run(() => deleteEntry(entry.id))}>Bỏ</button>
+          </>
+        )}
+        <span className="badge badge-ai ml-auto">{from}</span>
+      </div>
     </div>
   );
 }

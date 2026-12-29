@@ -1,4 +1,5 @@
 import { requireLeader } from "@/lib/auth";
+import TuLieuTabs from "@/components/TuLieuTabs";
 import { createClient } from "@/lib/supabase/server";
 import { loadAiSettings } from "@/lib/ai-config";
 import SourcesManager, { type SourceRow } from "@/components/SourcesManager";
@@ -15,10 +16,7 @@ export default async function Page() {
   const rows: SourceRow[] = (data ?? []).filter((r) => r.kind !== "mau_bieu").map((r) => ({ ...r, chars: r.text_content?.length ?? 0, text_content: undefined })) as SourceRow[];
   return (
     <div>
-      <h1 className="text-xl font-bold">Nguồn tư liệu cho AI</h1>
-      <p className="mb-4 mt-1 text-sm text-gray-600">
-        AI chỉ tham khảo những nguồn đang bật khi soạn nội dung biên bản. Thầy thêm, bớt, bật, tắt từng nguồn như một cuốn sổ tư liệu.
-      </p>
+      <TuLieuTabs />
       <SourcesManager only={["ke_hoach", "van_ban", "lich"]} key={rows.map((r) => r.id + r.enabled + r.chars).join(",")} rows={rows} me={me.id} skill={ai.skill} />
     </div>
   );

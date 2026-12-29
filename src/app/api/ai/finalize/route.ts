@@ -32,12 +32,16 @@ export async function POST(req: Request) {
     if (!sections.length) throw new AiError("Biên bản chưa có đề mục nào.", 400);
     const ids = sections.map((s) => s.id);
     const { data: entsRaw } = await sb.from("shcm_entries")
-      .select("id, section_id, body, speaker_id, kind, status, source, created_at").in("section_id", ids).order("created_at");
+      .select("id, section_id, body, speaker_id, kind, status, source, created_at, updated_at").in("section_id", ids).order("created_at");
     const ents = entsRaw ?? [];
 
     // ---------- Hoàn tác: trả lại nội dung cũ, bản hoàn chỉnh chuyển thành đề xuất (khung tím)
     if (undo) {
-      const old = ents.filter((e) => e.kind === "noi_dung" && e.status === "dismissed").map((e) => e.id);
+      // Bấm hoàn chỉnh nhiều lần thì mỗi mục có nhiều lớp bản cũ: chỉ trả lại lớp bị ẩn gần nhất.
+      const hidden = ents.filter((e) => e.kind === "noi_dung" && e.status === "dismissed");
+      const lastHidden = new Map<string, number>();
+      for (const e of hidden) lastHidden.set(e.section_id, Math.max(lastHidden.get(e.section_id) ?? 0, Date.parse(e.updated_at)));
+      const old = hidden.filter((e) => lastHidden.get(e.section_id)! - Date.parse(e.updated_at) < 200).map((e) => e.id);
       const fin = ents.filter((e) => e.source === "hoan_chinh" && e.status === "accepted").map((e) => e.id);
       if (!fin.length && old.length) {
         // chưa chạy migration 008: bản hoàn chỉnh được ghi là ai_summary, nhận ra qua mục có nội dung cũ bị ẩn
@@ -134,13 +138,14 @@ Yêu cầu bản hoàn chỉnh:
       if (!s) continue;
       const items = (m.dong ?? []).map(cleanLine).filter((x) => x.length > 1);
       const w = work.get(s.id)!;
-      if (!items.length && !w.content.length && !w.proposed.length) continue;
+      // AI trả về rỗng mà mục đang có nội dung thật thì giữ nguyên, không xóa.
+      if (!items.length && (stripMarks([...w.content, ...w.proposed].join("\n")) || (!w.content.length && !w.proposed.length))) continue;
       const mine = ents.filter((e) => e.section_id === s.id && e.kind === "noi_dung");
       // Bản cũ ẩn đi (hoàn tác được); đề xuất chưa nhận đã được gộp nên bỏ
       const oldIds = mine.filter((e) => e.status === "accepted").map((e) => e.id);
       const propIds = mine.filter((e) => e.status === "proposed").map((e) => e.id);
       if (items.length) {
-        const body = (s.layout === "inline" ? items.join(" ") : items.map((x) => `- ${x}`).join("\n")).slice(0, 8000);
+        const body = (s.layout === "inline" || items.length === 1 && s.layout === "list" ? items.join(" ") : items.map((x) => `- ${x}`).join("\n")).slice(0, 8000);
         const row = { section_id: s.id, author_id: g.profile.id, body, source, status: "accepted", kind: "noi_dung" };
         let { error } = await sb.from("shcm_entries").insert(row);
         if (error && /source_check/.test(error.message)) {

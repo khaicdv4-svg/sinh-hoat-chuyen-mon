@@ -24,3 +24,10 @@ File tạo bảng: `supabase/migrations/001_shcm_init.sql` (đã chạy, không 
 - Thông báo trong ứng dụng (chuông ở menu, bảng `shcm_notifications`). Cần `SUPABASE_SERVICE_ROLE_KEY` trên máy chủ để tạo thông báo.
 - Gửi thêm thư điện tử là tùy chọn: đặt `RESEND_API_KEY` và `MAIL_FROM` trên Vercel. Không đặt thì chỉ có thông báo trong ứng dụng.
 - Tư liệu › Mẫu biểu: tệp tải lên được AI đọc mỗi lần soạn biên bản (học bố cục, giọng văn, không chép nội dung cũ).
+
+## Bản gọn và trợ lý AI kiểu trò chuyện (không cần chạy migration)
+- Nút "✨ Nhờ AI" ở góc biên bản: hỏi về biên bản, nhờ soạn, hoặc đọc ghi chép buổi họp để AI xếp vào đúng mục, đúng người. Mọi thứ AI soạn đều chờ tổ trưởng bấm Nhận.
+- Nút "🎤 Nói" dùng nhận giọng nói tiếng Việt của trình duyệt. Trình duyệt không hỗ trợ thì nút tự ẩn.
+- Cài đặt AI › "Tìm mô hình mới" lấy danh sách mô hình đang có trên cổng AI.
+- AI không còn bị ép gọi công cụ (`tool_choice`), vì các mô hình Claude 5.5 trở lên từ chối kiểu gọi đó.
+- Việc ít dùng nằm trong nút ⋯. Hồ sơ, thành viên, cài đặt, giao diện nằm trong nút tài khoản.

@@ -24,7 +24,7 @@ export default function LoginPage() {
     <div className="mx-auto mt-16 max-w-sm card p-6 text-center">
       <h1 className="text-xl font-semibold text-[var(--brand)]">Sinh hoạt chuyên môn</h1>
       <p className="mt-2 text-sm text-gray-600">
-        Đăng nhập bằng Gmail. Tài khoản mới sẽ chờ tổ trưởng duyệt trước khi dùng được.
+        Tài khoản mới chờ tổ trưởng duyệt.
       </p>
       <button onClick={signIn} disabled={busy} className="btn btn-primary mt-5 w-full justify-center">
         {busy ? "Đang chuyển sang Google…" : "Đăng nhập với Google"}

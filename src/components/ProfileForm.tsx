@@ -43,7 +43,6 @@ export default function ProfileForm({ email, member, first, next }: { email: str
       <label className="text-sm font-medium">Nhiệm vụ
         <input className="input mt-1" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ví dụ: Giáo viên chủ nhiệm lớp 4/2" maxLength={160} />
       </label>
-      <p className="text-xs text-gray-500">Họ tên này tự hiện bên cạnh mọi ý kiến thầy cô gửi lên và trong biên bản. Tổ trưởng hoặc quản trị có thể sửa lại khi cần.</p>
       <div className="flex items-center gap-3">
         <button className="btn btn-primary" disabled={pending || name.trim().length < 2} onClick={submit}>
           {pending ? "Đang lưu…" : first ? "Lưu và vào ứng dụng" : "Lưu hồ sơ"}

@@ -47,3 +47,10 @@ export const FORMAT_LABELS: Record<string, string> = {
   truc_tuyen: "Sinh hoạt trực tuyến",
 };
 export const PLATFORMS = ["Google Meet", "Zoom", "Microsoft Teams", "Khác"];
+
+export const TU_LIEU = [
+  { href: "/nguon-tu-lieu", label: "AI tham khảo" },
+  { href: "/ke-hoach", label: "Kế hoạch năm" },
+  { href: "/van-ban-moi", label: "Văn bản mới" },
+  { href: "/mau-bieu", label: "Mẫu biểu" },
+];

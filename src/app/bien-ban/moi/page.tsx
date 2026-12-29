@@ -12,8 +12,7 @@ export default async function Page() {
   ]);
   return (
     <div>
-      <h1 className="text-xl font-semibold">Thêm biên bản</h1>
-      <p className="mb-4 mt-1 text-sm text-gray-600">Ví dụ biên bản thống nhất đề kiểm tra, biên bản chuyên đề riêng. Chọn mẫu có sẵn, hoặc mô tả để AI dựng đề mục, hoặc sao từ biên bản đã có.</p>
+      <h1 className="mb-4 text-xl font-bold">Tạo biên bản</h1>
       <NewMeeting
         me={me.id}
         templates={(tpls ?? []) as Template[]}
