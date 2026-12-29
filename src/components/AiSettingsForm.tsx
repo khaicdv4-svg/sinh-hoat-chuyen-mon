@@ -1,10 +1,11 @@
 "use client";
 import { useActionState, useState, useTransition } from "react";
-import { saveAiSettings, testAi, type AiFormState } from "@/app/cai-dat-ai/actions";
+import { listGatewayModels, saveAiSettings, testAi, type AiFormState } from "@/app/cai-dat-ai/actions";
 import type { AiModelEntry } from "@/lib/ai-config";
 import { PRESETS, type AiPreset } from "@/lib/ai-presets";
 
-const input = "rounded border border-gray-300 px-2 py-1.5 text-sm";
+const input = "input text-sm";
+type Found = { model: string; kind: "anthropic" | "openai"; baseUrl: string };
 
 export default function AiSettingsForm({
   keyTail, models: initial, defaultIdx: d0, routeNhe: n0, routeTep: t0, hasDb, hasEnvKey,
@@ -20,17 +21,33 @@ export default function AiSettingsForm({
   const [testing, startTest] = useTransition();
   const [testingId, setTestingId] = useState("");
 
+  const [editIdx, setEditIdx] = useState(-1);
+  const [found, setFound] = useState<Found[] | null>(null);
+  const [foundMsg, setFoundMsg] = useState("");
+  const [loading, startLoad] = useTransition();
+
+  const load = () => startLoad(async () => {
+    const r = await listGatewayModels();
+    if (r.ok) { setFound(r.models); setFoundMsg(`Cổng đang có ${r.models.length} mô hình.`); } else setFoundMsg(r.message);
+  });
+  // Tên dễ đọc và giá lấy từ danh sách sẵn có, model lạ thì hiện nguyên mã.
+  const choices: AiPreset[] = (found ? found.map((f) => ({ ...f, label: PRESETS.find((p) => p.model === f.model)?.label ?? f.model.replace(/^pro\//, "") })) : PRESETS)
+    .filter((p) => !models.some((m) => m.model === p.model));
+
   const patch = (i: number, p: Partial<AiModelEntry>) => setModels((a) => a.map((m, k) => (k === i ? { ...m, ...p } : m)));
   const remove = (i: number) => {
     if (models.length <= 1) return;
+    setEditIdx(-1);
     setModels((a) => a.filter((_, k) => k !== i));
     const fix = (v: number) => (v === i ? -1 : v > i ? v - 1 : v);
     setDefaultIdx((v) => Math.max(0, fix(v)));
     setRouteNhe(fix);
     setRouteTep(fix);
   };
-  const add = (p?: AiPreset) =>
+  const add = (p?: AiPreset) => {
+    if (!p) setEditIdx(models.length);
     setModels((a) => [...a, { id: `new${a.length + 1}`, label: p?.label ?? "", model: p?.model ?? "", kind: p?.kind ?? "anthropic", baseUrl: p?.baseUrl ?? "https://apilit.dev" }]);
+  };
 
   const runTest = (m: AiModelEntry) => {
     setTestingId(m.id);
@@ -40,83 +57,78 @@ export default function AiSettingsForm({
     });
   };
 
+  const pick = (name: string, label: string, value: number, set: (n: number) => void, inherit: boolean) => (
+    <label className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2 text-sm">
+      <span>{label}</span>
+      <select name={name} value={value} onChange={(e) => set(Number(e.target.value))} className={input}>
+        {inherit && <option value={-1}>Như trên</option>}
+        {models.map((m, i) => <option key={i} value={i}>{m.label || m.model || `Mô hình ${i + 1}`}</option>)}
+      </select>
+    </label>
+  );
+
   return (
-    <form action={saveAction} className="grid gap-6">
+    <form action={saveAction} className="grid gap-4">
       {!hasDb && (
         <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          Máy chủ chưa có SUPABASE_SERVICE_ROLE_KEY. Cần thêm biến này trên Vercel một lần, rồi Redeploy, mới lưu được trong app.
+          Chưa lưu được trong app: Vercel còn thiếu biến SUPABASE_SERVICE_ROLE_KEY.
         </p>
       )}
 
-      <section className="grid gap-2 card p-5">
-        <h2 className="font-medium">1. Khóa API (dùng chung cho mọi model)</h2>
-        <input name="apiKey" type="password" autoComplete="off" placeholder={keyTail ? `Đã lưu: ••••${keyTail}. Để trống nếu giữ nguyên` : "Dán khóa API vào đây"} className={input} />
-        <span className="text-xs text-gray-500">
-          {keyTail ? `Khóa đang dùng kết thúc bằng ${keyTail}.` : hasEnvKey ? "Đang dùng khóa cài trên Vercel." : "Chưa có khóa."} Khóa không hiện lại sau khi lưu.
-        </span>
+      <section className="card grid gap-2 p-4">
+        <label className="font-semibold" htmlFor="apiKey">Khóa API</label>
+        <input id="apiKey" name="apiKey" type="password" autoComplete="off" className={input}
+          placeholder={keyTail ? `Đã lưu ••••${keyTail}, để trống nếu giữ nguyên` : hasEnvKey ? "Đang dùng khóa trên Vercel" : "Dán khóa API vào đây"} />
       </section>
 
-      <section className="grid gap-3 card p-5">
-        <h2 className="font-medium">2. Danh sách model</h2>
-        <p className="text-xs text-gray-500">Chuẩn Anthropic: địa chỉ cổng không có /v1. Chuẩn OpenAI: địa chỉ có /v1. ID model copy từ trang Models của nhà cung cấp.</p>
-        <div className="grid gap-3">
-          {models.map((m, i) => (
-            <div key={i} className="grid gap-2 rounded border border-gray-200 p-3">
-              <div className="grid gap-2 sm:grid-cols-2">
-                <input value={m.label} onChange={(e) => patch(i, { label: e.target.value })} placeholder="Tên gọi (ví dụ GPT-5.6 Luna)" className={input} />
-                <input value={m.model} onChange={(e) => patch(i, { model: e.target.value })} placeholder="ID model (ví dụ pro/gpt-5.6-luna)" className={input} />
-                <select value={m.kind} onChange={(e) => patch(i, { kind: e.target.value as "anthropic" | "openai" })} className={input}>
-                  <option value="anthropic">Chuẩn Anthropic</option>
-                  <option value="openai">Chuẩn OpenAI</option>
-                </select>
-                <input value={m.baseUrl} onChange={(e) => patch(i, { baseUrl: e.target.value })} placeholder="Địa chỉ cổng (https://…)" className={input} />
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <button type="button" className="btn" disabled={testing || m.id.startsWith("new")} onClick={() => runTest(m)} title={m.id.startsWith("new") ? "Lưu trước rồi kiểm tra" : ""}>
-                  {testing && testingId === m.id ? "Đang kiểm tra…" : "Kiểm tra"}
-                </button>
-                <button type="button" className="btn" disabled={models.length <= 1} onClick={() => remove(i)}>Xóa</button>
-                {tests[m.id] && <span className={tests[m.id]!.ok ? "text-green-700" : "text-red-700"}>{tests[m.id]!.message}</span>}
-              </div>
+      <section className="card grid gap-3 p-4">
+        <h2 className="font-semibold">Dùng mô hình nào</h2>
+        {pick("defaultIdx", "Chung", defaultIdx, setDefaultIdx, false)}
+        {pick("routeNhe", "Sửa câu", routeNhe, setRouteNhe, true)}
+        {pick("routeTep", "Đọc tệp", routeTep, setRouteTep, true)}
+      </section>
+
+      <section className="card p-4">
+        <h2 className="mb-1 font-semibold">Mô hình</h2>
+        {models.map((m, i) => (
+          <div key={i} className="border-t border-[var(--line)] py-2 first-of-type:border-0">
+            <div className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate font-medium">{m.label || m.model || "Mô hình mới"}</span>
+              <button type="button" className="btn btn-sm" disabled={testing || m.id.startsWith("new")} title={m.id.startsWith("new") ? "Lưu trước rồi thử" : undefined} onClick={() => runTest(m)}>
+                {testing && testingId === m.id ? "Đang thử…" : "Thử"}
+              </button>
+              <button type="button" className="btn btn-sm" aria-label={`Sửa ${m.label || m.model}`} aria-expanded={editIdx === i} onClick={() => setEditIdx(editIdx === i ? -1 : i)}>✏️</button>
             </div>
-          ))}
+            {tests[m.id] && <p className={`mt-1 text-sm ${tests[m.id]!.ok ? "text-green-700" : "text-red-700"}`}>{tests[m.id]!.message}</p>}
+            {editIdx === i && (
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <input aria-label="Tên gọi" value={m.label} onChange={(e) => patch(i, { label: e.target.value })} placeholder="Tên gọi" className={input} />
+                <input aria-label="Mã mô hình" value={m.model} onChange={(e) => patch(i, { model: e.target.value })} placeholder="Mã mô hình (pro/gpt-5.6-luna)" className={input} />
+                <select aria-label="Chuẩn kết nối" value={m.kind} onChange={(e) => patch(i, { kind: e.target.value as "anthropic" | "openai" })} className={input}>
+                  <option value="anthropic">Chuẩn Anthropic (cổng không có /v1)</option>
+                  <option value="openai">Chuẩn OpenAI (cổng có /v1)</option>
+                </select>
+                <input aria-label="Địa chỉ cổng" value={m.baseUrl} onChange={(e) => patch(i, { baseUrl: e.target.value })} placeholder="Địa chỉ cổng (https://…)" className={input} />
+                <button type="button" className="btn btn-sm btn-danger justify-self-start" disabled={models.length <= 1} onClick={() => remove(i)}>🗑 Xóa mô hình</button>
+              </div>
+            )}
+          </div>
+        ))}
+        <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-3">
+          <select className="input min-w-0 flex-1 basis-52 text-sm" aria-label="Thêm mô hình" value=""
+            onChange={(e) => { if (e.target.value === "*") add(); else { const p = choices.find((x) => x.model === e.target.value); if (p) add(p); } }}>
+            <option value="">+ Thêm mô hình…</option>
+            {choices.map((p) => <option key={p.model} value={p.model}>{p.label}</option>)}
+            <option value="*">Tự nhập…</option>
+          </select>
+          <button type="button" className="btn btn-sm" disabled={loading} onClick={load}>{loading ? "Đang tìm…" : "🔄 Tìm mô hình mới"}</button>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <button type="button" className="btn" onClick={() => add()}>+ Thêm model</button>
-          <span className="text-gray-500">Thêm nhanh (API-LIT):</span>
-          {PRESETS.filter((p) => !models.some((m) => m.model === p.model)).map((p) => (
-            <button type="button" key={p.model} className="btn" onClick={() => add(p)}>{p.label}</button>
-          ))}
-        </div>
-      </section>
-
-      <section className="grid gap-3 card p-5">
-        <h2 className="font-medium">3. Dùng model nào cho việc gì</h2>
-        <label className="grid gap-1 text-sm">
-          <span>Model mặc định (cho gom ý kiến, dự thảo kết luận và mọi việc còn lại)</span>
-          <select name="defaultIdx" value={defaultIdx} onChange={(e) => setDefaultIdx(Number(e.target.value))} className={input}>
-            {models.map((m, i) => <option key={i} value={i}>{m.label || m.model || `Model ${i + 1}`}</option>)}
-          </select>
-        </label>
-        <label className="grid gap-1 text-sm">
-          <span>Việc nhẹ: chỉnh ý kiến giáo viên (nút AI hỗ trợ ý kiến). Nên chọn model rẻ</span>
-          <select name="routeNhe" value={routeNhe} onChange={(e) => setRouteNhe(Number(e.target.value))} className={input}>
-            <option value={-1}>Dùng model mặc định</option>
-            {models.map((m, i) => <option key={i} value={i}>{m.label || m.model || `Model ${i + 1}`}</option>)}
-          </select>
-        </label>
-        <label className="grid gap-1 text-sm">
-          <span>Việc đọc tệp: nhập biên bản từ Word/PDF, chia kế hoạch năm, văn bản mới, tạo mẫu. Nên chọn model mạnh</span>
-          <select name="routeTep" value={routeTep} onChange={(e) => setRouteTep(Number(e.target.value))} className={input}>
-            <option value={-1}>Dùng model mặc định</option>
-            {models.map((m, i) => <option key={i} value={i}>{m.label || m.model || `Model ${i + 1}`}</option>)}
-          </select>
-        </label>
+        {foundMsg && <p className="mt-2 text-sm text-gray-600">{foundMsg}</p>}
       </section>
 
       <input type="hidden" name="models" value={JSON.stringify(models)} />
       <div className="flex flex-wrap items-center gap-3">
-        <button className="btn" disabled={saving}>{saving ? "Đang lưu…" : "Lưu cấu hình"}</button>
+        <button className="btn btn-primary" disabled={saving}>{saving ? "Đang lưu…" : "Lưu"}</button>
         {saveState && <span className={`text-sm ${saveState.ok ? "text-green-700" : "text-red-700"}`}>{saveState.message}</span>}
       </div>
     </form>

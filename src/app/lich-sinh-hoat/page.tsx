@@ -19,23 +19,17 @@ export default async function Page() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold">Lịch sinh hoạt chuyên môn</h1>
-      <p className="mb-4 mt-1 text-sm text-gray-600">
-        Mỗi buổi họp có hai hình thức: sinh hoạt trực tiếp hoặc sinh hoạt trực tuyến.
-        {leader ? " Thầy chọn hình thức cho từng buổi rồi bấm \"Lưu và gửi thông báo\", cả tổ sẽ nhận được thông báo trong ứng dụng." : " Hình thức họp do tổ trưởng chọn, bạn sẽ nhận thông báo khi có thay đổi."}
-      </p>
-
-      <h2 className="mb-2 font-semibold">Sắp tới</h2>
+      <h1 className="mb-4 text-xl font-bold">Lịch họp</h1>
       <div className="grid gap-3">
         {upcoming.map((m) => <ScheduleCard key={m.id} m={m} leader={leader} isNext={m.id === next?.id} />)}
         {!upcoming.length && <p className="text-sm text-gray-500">Chưa có buổi họp nào sắp tới.</p>}
       </div>
 
       {past.length > 0 && (
-        <>
-          <h2 className="mb-2 mt-8 font-semibold">Đã qua</h2>
-          <div className="grid gap-3">{past.map((m) => <ScheduleCard key={m.id} m={m} leader={leader} isNext={false} />)}</div>
-        </>
+        <details className="mt-6">
+          <summary className="cursor-pointer font-semibold">Đã qua ({past.length})</summary>
+          <div className="mt-3 grid gap-3">{past.map((m) => <ScheduleCard key={m.id} m={m} leader={leader} isNext={false} />)}</div>
+        </details>
       )}
     </div>
   );

@@ -154,3 +154,17 @@ export interface Notification {
   created_at: string;
   read_at: string | null;
 }
+
+/** Thông tin buổi họp do trợ lý AI đề xuất, chờ tổ trưởng đồng ý. */
+export interface MeetingInfo {
+  meeting_date?: string;
+  meeting_time?: string;
+  end_time?: string;
+  place?: string;
+  topic?: string;
+  ncbh_stage?: string;
+  secretary?: { id: string; name: string };
+  absent?: { member_id: string; name: string; reason: string | null }[];
+  vote_agree?: number;
+  vote_total?: number;
+}

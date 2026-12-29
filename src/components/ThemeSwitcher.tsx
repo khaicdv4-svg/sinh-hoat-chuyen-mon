@@ -14,7 +14,7 @@ const FIELDS: { key: keyof Omit<Theme, "size">; label: string }[] = [
   { key: "brand", label: "Nút, nhấn" },
 ];
 
-export default function ThemeSwitcher({ placement = "down" }: { placement?: "down" | "up" }) {
+export default function ThemeSwitcher() {
   const [open, setOpen] = useState(false);
   const [t, setT] = useState<Theme>(DEFAULT_THEME);
   const box = useRef<HTMLDivElement>(null);
@@ -47,12 +47,12 @@ export default function ThemeSwitcher({ placement = "down" }: { placement?: "dow
 
   return (
     <div className="relative" ref={box}>
-      <button type="button" className="btn btn-sm w-full" aria-expanded={open} onClick={() => setOpen(!open)}>
-        🎨 Giao diện
+      <button type="button" className="navitem w-full" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span aria-hidden className="navicon">🎨</span>Giao diện
       </button>
       {open && (
-        <div className={`theme-panel text-sm ${placement === "up" ? "theme-panel-up" : ""}`}>
-          <p className="mb-2 font-semibold">Chọn bộ màu có sẵn</p>
+        <div className="theme-panel text-sm">
+          <p className="mb-2 font-semibold">Bộ màu</p>
           <div className="flex flex-wrap gap-2">
             {PRESETS.map((p) => (
               <button key={p.name} type="button" className="btn btn-sm" onClick={() => apply(p.theme)}>
@@ -62,7 +62,7 @@ export default function ThemeSwitcher({ placement = "down" }: { placement?: "dow
             ))}
           </div>
 
-          <p className="mb-2 mt-4 font-semibold">Tự chỉnh từng màu</p>
+          <p className="mb-2 mt-4 font-semibold">Tự chỉnh</p>
           <div className="grid grid-cols-2 gap-3">
             {FIELDS.map((f) => (
               <label key={f.key} className="flex items-center gap-2">
@@ -82,7 +82,6 @@ export default function ThemeSwitcher({ placement = "down" }: { placement?: "dow
             <button type="button" className="btn btn-sm" onClick={reset}>Về màu ban đầu</button>
             <button type="button" className="btn btn-sm btn-primary" onClick={() => setOpen(false)}>Xong</button>
           </div>
-          <p className="mt-2 text-xs text-gray-500">Máy này sẽ nhớ lựa chọn của thầy, các máy khác chỉnh riêng.</p>
         </div>
       )}
     </div>

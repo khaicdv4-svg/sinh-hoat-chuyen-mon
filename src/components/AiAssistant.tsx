@@ -1,86 +1,136 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { applyMeetingInfo } from "@/app/actions";
+import { fmtDate, fmtTime } from "@/lib/format";
+import type { MeetingInfo } from "@/lib/types";
+import VoiceButton from "@/components/VoiceButton";
 
 type Model = { id: string; label: string };
+type Msg = { role: "me" | "ai"; text: string; note?: string; info?: MeetingInfo | null; applied?: boolean; error?: boolean };
 
-const QUICK = [
-  { t: "Viết cả biên bản", q: "Viết đầy đủ cả 5 mục lớn của biên bản này (I đến V), theo kế hoạch và văn bản của tổ trong thời điểm hiện tại. Chỗ nào thiếu thông tin thì ghi chú cần bổ sung." },
-  { t: "Phần chương trình, nhiệm vụ", q: "Chỉ soạn phần chương trình và nhiệm vụ của buổi sinh hoạt này, lấy từ kế hoạch năm và lịch tuần." },
-  { t: "Triển khai văn bản mới", q: "Soạn phần triển khai các văn bản mới đang có trong nguồn tư liệu, nêu việc tổ cần làm." },
-  { t: "Dự thảo kết luận", q: "Soạn dự thảo phần kết luận dựa trên những nội dung đã ghi trong biên bản." },
+const QUICK: { t: string; q: string; full?: boolean }[] = [
+  { t: "Viết các mục còn trống", q: "Viết các mục còn trống", full: true },
+  { t: "Còn thiếu gì?", q: "Biên bản này còn thiếu gì trước khi in?" },
+  { t: "Soạn kết luận", q: "Soạn phần kết luận dựa trên những nội dung đã ghi trong biên bản." },
+  { t: "Buổi trước đã thống nhất gì?", q: "Buổi trước tổ đã thống nhất những việc gì, việc nào cần theo dõi tiếp?" },
 ];
 
+function infoLines(i: MeetingInfo): string[] {
+  return [
+    i.meeting_date && `Ngày họp: ${fmtDate(i.meeting_date)}`,
+    i.meeting_time && `Bắt đầu: ${fmtTime(i.meeting_time)}`,
+    i.end_time && `Kết thúc: ${fmtTime(i.end_time)}`,
+    i.place && `Địa điểm: ${i.place}`,
+    i.topic && `Nội dung chính: ${i.topic}`,
+    i.ncbh_stage && `Giai đoạn NCBH: ${i.ncbh_stage}`,
+    i.secretary && `Thư ký: ${i.secretary.name}`,
+    i.absent && `Vắng: ${i.absent.map((a) => a.name + (a.reason ? ` (${a.reason})` : "")).join(", ")}`,
+    i.vote_agree !== undefined && `Nhất trí: ${i.vote_agree}${i.vote_total !== undefined ? `/${i.vote_total}` : ""}`,
+    i.vote_agree === undefined && i.vote_total !== undefined && `Tổng số biểu quyết: ${i.vote_total}`,
+  ].filter((x): x is string => !!x);
+}
+
+/** Trợ lý AI kiểu trò chuyện, mở từ nút nổi ở góc màn hình. Mọi thứ AI soạn đều chờ tổ trưởng nhận. */
 export default function AiAssistant({ meetingId, models, defaultModelId }: { meetingId: string; models: Model[]; defaultModelId: string }) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [modelId, setModelId] = useState(defaultModelId);
   const [text, setText] = useState("");
-  const [scope, setScope] = useState<"empty" | "all">("empty");
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const [done, setDone] = useState<{ sections: number; lines: number; marks: number; missing: string[] } | null>(null);
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [voiceErr, setVoiceErr] = useState("");
+  const list = useRef<HTMLDivElement>(null);
 
-  async function run() {
-    setBusy(true); setErr(""); setDone(null);
+  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [msgs, busy, open]);
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [open]);
+
+  async function send(q: string, full = false) {
+    const ask = q.trim();
+    if (!ask || busy) return;
+    const history = msgs.filter((m) => !m.error).map((m) => ({ role: m.role, text: m.text }));
+    setMsgs((m) => [...m, { role: "me", text: ask }]);
+    setText(""); setVoiceErr(""); setBusy(true);
     try {
       const res = await fetch("/api/ai/assistant", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ meetingId, instruction: text, scope, modelId }),
+        body: JSON.stringify({ meetingId, instruction: full ? "" : ask, full, modelId, history }),
       });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error || "AI chưa viết được.");
-      setDone({ sections: j.sections, lines: j.lines, marks: j.marks ?? 0, missing: j.missing ?? [] });
-      router.refresh();
-    } catch (e) { setErr((e as Error).message); }
+      const j = await res.json().catch(() => ({ error: "AI trả lời quá lâu. Thầy thử lại, hoặc nhờ từng mục một." }));
+      if (!res.ok || j.error) throw new Error(j.error || "AI chưa trả lời được.");
+      const note = [
+        j.sections ? `${j.sections} mục chờ nhận` : "",
+        j.opinions ? `${j.opinions} ý kiến chờ nhận` : "",
+        j.marks ? `${j.marks} chỗ cần bổ sung` : "",
+      ].filter(Boolean).join(" · ");
+      setMsgs((m) => [...m, { role: "ai", text: j.reply, note, info: j.info }]);
+      if (j.sections || j.opinions) router.refresh();
+    } catch (e) {
+      setMsgs((m) => [...m, { role: "ai", text: (e as Error).message, error: true }]);
+      if (!full) setText(ask); // giữ lại chữ đã gõ hoặc đã nói
+    }
     setBusy(false);
   }
 
+  async function apply(i: number) {
+    const info = msgs[i].info;
+    if (!info) return;
+    setBusy(true);
+    const r = await applyMeetingInfo(meetingId, info);
+    setBusy(false);
+    if (r.ok) { setMsgs((m) => m.map((x, k) => (k === i ? { ...x, applied: true } : x))); router.refresh(); }
+    else setMsgs((m) => [...m, { role: "ai", text: r.error, error: true }]);
+  }
+
+  if (!open) return <button type="button" className="ai-fab print:hidden" onClick={() => setOpen(true)}>✨ Nhờ AI</button>;
+
   return (
-    <section className="card mt-3 border-l-4 !border-l-[var(--brand)] p-3 sm:p-4">
-      <button type="button" className="flex w-full min-w-0 items-center gap-2 text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <h2 className="min-w-0 flex-1 truncate text-base font-semibold sm:text-lg">🤖 Trợ lý AI viết biên bản</h2>
-        <span className="badge badge-ai shrink-0">Chỉ tổ trưởng</span>
-        <span className="shrink-0 text-gray-500" aria-hidden>{open ? "▲" : "▼"}</span>
-      </button>
-      {open && (<div>
-      <label className="mt-3 flex min-w-0 flex-wrap items-center gap-2 text-sm">
-        Mô hình AI
-        <select className="input !w-full sm:!w-auto" value={modelId} onChange={(e) => setModelId(e.target.value)} disabled={busy}>
+    <section className="ai-panel print:hidden" role="dialog" aria-label="Trợ lý AI">
+      <header className="flex items-center gap-2 border-b border-[var(--line)] p-3">
+        <b className="shrink-0">✨ Trợ lý</b>
+        <select className="input ml-auto !w-auto min-w-0 !py-1 text-sm" aria-label="Mô hình AI" value={modelId} onChange={(e) => setModelId(e.target.value)} disabled={busy}>
           {models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
-      </label>
-      <p className="mt-1 text-sm text-gray-600">
-        AI biết hôm nay là ngày nào, buổi họp đã diễn ra hay chưa, rồi đọc kế hoạch, văn bản, lịch trong Nguồn tư liệu để soạn. AI viết đủ 5 mục lớn (I đến V), mỗi ý một dòng gạch đầu dòng, không bịa. Chỗ nào thiếu thông tin, AI ghi chú <b className="text-red-600">[Cần bổ sung: …]</b> tô đỏ để thầy xem lại. Kết quả nằm trong khung tím để thầy xem, sửa rồi mới nhận.
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {QUICK.map((c) => <button key={c.t} type="button" className="btn btn-sm" disabled={busy} onClick={() => setText(c.q)}>{c.t}</button>)}
+        <button type="button" className="btn btn-sm" aria-label="Đóng trợ lý" onClick={() => setOpen(false)}>✕</button>
+      </header>
+
+      <div ref={list} className="grid min-h-0 flex-1 content-start gap-2 overflow-y-auto p-3 text-sm" aria-live="polite">
+        {msgs.map((m, i) => (
+          <div key={i} className={`bubble ${m.role === "me" ? "bubble-me" : ""} ${m.error ? "!text-red-700" : ""}`}>
+            <p className="whitespace-pre-wrap">{m.text}</p>
+            {m.note && <p className="mt-1 text-xs font-semibold text-[var(--brand)]">{m.note}</p>}
+            {m.info && (
+              <div className="mt-2 border-t border-[var(--line)] pt-2">
+                {infoLines(m.info).map((l) => <p key={l}>{l}</p>)}
+                {m.applied
+                  ? <p className="mt-1 font-semibold text-[var(--brand)]">✓ Đã ghi vào biên bản</p>
+                  : <button type="button" className="btn btn-primary btn-sm mt-2" disabled={busy} onClick={() => apply(i)}>Ghi vào biên bản</button>}
+              </div>
+            )}
+          </div>
+        ))}
+        {busy && <div className="bubble animate-pulse">Đang làm…</div>}
+        {!msgs.length && (
+          <div className="grid gap-2">
+            {QUICK.map((c) => <button key={c.t} type="button" className="btn btn-sm !justify-start text-left" disabled={busy} onClick={() => send(c.q, c.full)}>{c.t}</button>)}
+          </div>
+        )}
       </div>
-      <textarea className="input mt-3 min-h-24" disabled={busy} value={text} onChange={(e) => setText(e.target.value)}
-        placeholder="Thầy dặn AI việc cần làm. Ví dụ: Viết phần đánh giá công tác chuyên môn 2 tuần vừa qua, nhấn mạnh việc kiểm tra giữa kì." />
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <select className="input !w-full sm:!w-auto" value={scope} onChange={(e) => setScope(e.target.value as "empty" | "all")} disabled={busy}>
-          <option value="empty">Chỉ các mục còn trống</option>
-          <option value="all">Cả các mục đã có nội dung (chỉ bổ sung)</option>
-        </select>
-        <button type="button" className="btn btn-primary btn-lg" disabled={busy} onClick={run}>
-          {busy ? "AI đang soạn (khoảng 1 phút)…" : "Viết biên bản"}
-        </button>
-      </div>
-      {err && <p className="mt-3 text-sm text-red-700">{err}</p>}
-      {done && (
-        <div className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">
-          <p>AI đã soạn {done.lines} dòng vào {done.sections} mục. Thầy xem các khung tím bên dưới, sửa nếu cần rồi bấm "Nhận tất cả".</p>
-          {done.marks > 0 && <p className="mt-1 font-semibold text-red-600">Có {done.marks} chỗ còn thiếu thông tin (chữ đỏ). Thầy bổ sung, hoặc bấm “Hoàn chỉnh biên bản” ở cuối trang để AI rà soát và làm gọn.</p>}
-          {done.missing.length > 0 && (
-            <div className="mt-2 text-amber-900">
-              <p className="font-semibold">Còn thiếu thông tin, thầy bổ sung giúp:</p>
-              <ul className="ml-5 list-disc">{done.missing.map((m, i) => <li key={i}>{m}</li>)}</ul>
-            </div>
-          )}
+
+      <form className="grid gap-2 border-t border-[var(--line)] p-3" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+        <textarea className="input" rows={3} maxLength={15000} value={text} onChange={(e) => setText(e.target.value)}
+          placeholder="Hỏi, nhờ soạn, hoặc đọc ghi chép buổi họp…" aria-label="Nhắn trợ lý" />
+        {voiceErr && <p className="text-sm text-red-700">{voiceErr}</p>}
+        <div className="flex items-center gap-2">
+          <VoiceButton onText={(t) => setText((x) => (x ? `${x.trimEnd()} ${t}` : t))} onError={setVoiceErr} />
+          <button className="btn btn-primary btn-sm ml-auto" disabled={busy || !text.trim()}>Gửi</button>
         </div>
-      )}
-      </div>)}
+      </form>
     </section>
   );
 }

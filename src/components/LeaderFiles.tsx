@@ -53,7 +53,7 @@ export default function LeaderFiles({
     setBusy(f.id); setMsg(""); setOk("");
     try {
       const j = await post("/api/ai/plan", { fileId: f.id });
-      setOk(`AI đã chia ${j.total} việc vào ${j.meetings} biên bản. Các việc nằm ở mục II.1 "Thực hiện chương trình và hỗ trợ học sinh", chỉ tổ trưởng thấy cho đến khi bạn nhận vào biên bản.`);
+      setOk(`Đã chia ${j.total} việc vào ${j.meetings} biên bản, chờ thầy nhận.`);
       router.refresh();
     } catch (e) { setMsg((e as Error).message); }
     setBusy("");
@@ -79,7 +79,7 @@ export default function LeaderFiles({
         mode: "apply", fileId: dlg.file.id, scope, meetingId: scope === "meeting" ? meetingId : undefined,
         points: points.split("\n").map((s) => s.replace(/^[-•\s]+/, "").trim()).filter(Boolean),
       });
-      setOk(`Đã đưa vào mục III.1 "Triển khai văn bản mới" của ${j.meetings} biên bản (dạng đề xuất, bạn nhận từng biên bản).`);
+      setOk(`Đã đưa vào ${j.meetings} biên bản, chờ thầy nhận.`);
       setDlg(null); router.refresh();
     } catch (e) { setMsg((e as Error).message); }
     setBusy("");
@@ -91,7 +91,6 @@ export default function LeaderFiles({
       <button className="btn btn-primary" disabled={busy === "upload"} onClick={() => input.current?.click()}>
         {busy === "upload" ? "Đang tải lên…" : "+ Tải tệp lên"}
       </button>
-      <span className="ml-2 text-xs text-gray-500">AI đọc được PDF, Word (.docx) và ảnh chụp</span>
       {msg && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{msg}</p>}
       {ok && <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{ok}</p>}
       <div className="mt-4 grid gap-2">
@@ -102,7 +101,7 @@ export default function LeaderFiles({
               <div className="break-words font-medium">{f.file_name}</div>
               <div className="text-xs text-gray-500">
                 {fmtDateTime(f.created_at)} {fmtSize(f.size_bytes) && `· ${fmtSize(f.size_bytes)}`}
-                {f.applied_at && <span className="badge badge-ai ml-2">Đã áp dụng: {f.applied_scope}</span>}
+                {f.applied_at && <span className="badge badge-ai ml-2">Đã áp dụng</span>}
               </div>
             </div>
             <button className="btn btn-sm" disabled={!!busy || pending} onClick={() => (kind === "ke_hoach" ? runPlan(f) : openApply(f))}>
@@ -120,7 +119,7 @@ export default function LeaderFiles({
             <h3 className="text-lg font-semibold">{dlg.a.ten_van_ban || dlg.file.file_name}</h3>
             <p className="mt-1 text-sm text-gray-700">{dlg.a.tom_tat}</p>
             <p className="mt-1 text-sm text-gray-500">Hiệu lực: {dlg.a.hieu_luc}</p>
-            <label className="mt-4 block text-sm font-medium">Những việc tổ cần làm (mỗi dòng một việc, bạn sửa được)
+            <label className="mt-4 block text-sm font-medium">Việc tổ cần làm
               <textarea className="input mt-1" rows={7} value={points} onChange={(e) => setPoints(e.target.value)} />
             </label>
             <fieldset className="mt-4 text-sm">
@@ -134,7 +133,6 @@ export default function LeaderFiles({
                   {dlg.a.meetings.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
                 </select>
               </label>
-              <p className="mt-2 text-xs text-gray-500">Biên bản đã họp hoặc đã khóa không bị thay đổi.</p>
             </fieldset>
             {msg && <p className="mt-3 text-sm text-red-700">{msg}</p>}
             <div className="mt-4 flex justify-end gap-2">

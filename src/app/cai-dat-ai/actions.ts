@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireLeader } from "@/lib/auth";
 import { adminDb } from "@/lib/admin-db";
 import { entryConfig, loadAiSettings, parseModels, type AiModelEntry } from "@/lib/ai-config";
-import { testAiConnection } from "@/lib/ai";
+import { fetchGatewayModels, testAiConnection } from "@/lib/ai";
 
 export type AiFormState = { ok: boolean; message: string } | null;
 
@@ -53,4 +53,25 @@ export async function testAi(modelId: string): Promise<AiFormState> {
     const msg = e instanceof Error ? e.message : String(e);
     return { ok: false, message: "Chưa kết nối được: " + msg.slice(0, 250) };
   }
+}
+
+/** Lấy danh sách model mới nhất từ các cổng đang dùng, bỏ các model không viết chữ (ảnh, âm thanh, nhúng). */
+export async function listGatewayModels(): Promise<{ ok: true; models: { model: string; kind: "anthropic" | "openai"; baseUrl: string }[] } | { ok: false; message: string }> {
+  await requireLeader();
+  const s = await loadAiSettings();
+  if (!s.apiKey) return { ok: false, message: "Nhập khóa và bấm Lưu trước." };
+  const roots = Array.from(new Set(s.models.map((m) => m.baseUrl.replace(/\/v1$/, ""))));
+  const found = new Map<string, { model: string; kind: "anthropic" | "openai"; baseUrl: string }>();
+  let err = "";
+  for (const root of roots) {
+    try {
+      for (const id of await fetchGatewayModels(s.apiKey, root)) {
+        if (/embed|image|audio|tts|whisper|video|moderation|rerank/i.test(id) || found.has(id)) continue;
+        const claude = /claude/i.test(id);
+        found.set(id, { model: id, kind: claude ? "anthropic" : "openai", baseUrl: claude || !root ? root : `${root}/v1` });
+      }
+    } catch (e) { err = e instanceof Error ? e.message : String(e); }
+  }
+  if (!found.size) return { ok: false, message: "Chưa lấy được danh sách. " + err.slice(0, 200) };
+  return { ok: true, models: [...found.values()].sort((a, b) => a.model.localeCompare(b.model)) };
 }

@@ -22,7 +22,7 @@ export default async function Page() {
       <div className="listcard mt-4">
         {list.length === 0 && <p className="text-sm text-gray-500">Chưa có thông báo nào.</p>}
         {list.map((n) => (
-          <div key={n.id} className="listrow !grid-cols-[2.8rem_minmax(0,1fr)]">
+          <div key={n.id} className="listrow !justify-start">
             <span className="docicon" aria-hidden>{n.read_at ? "🔔" : "🔴"}</span>
             <div className="min-w-0">
               <p className={n.read_at ? "font-medium" : "font-bold"}>{n.title}</p>
